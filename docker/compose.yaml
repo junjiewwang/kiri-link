@@ -1,0 +1,14 @@
+services:
+  kiri-link-vm:
+    restart: always
+    network_mode: host
+    container_name: kiri-link-vm
+    image: ghcr.io/junjiewwang/kiri-link-vm:latest
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    command:
+      - -addr=192.168.252.1/24
+      - -port=2521
+      - -host=198.19.248.254
+      - -mode=service
+      - -docker-socket=/var/run/docker.sock

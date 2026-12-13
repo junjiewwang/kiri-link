@@ -1,0 +1,19 @@
+Kiri Link
+=========
+
+Kiri Link is an independent derivative of `ghcr.io/junjiewwang/kiri-link`
+(MIT License, Copyright (c) 2020 Wenjun Xiao). The original copyright notice
+and permission notice are retained in LICENSE as the MIT license requires.
+
+Divergence: the last upstream commit in the inherited lineage was 99c31d1
+("add multi-subnet support", 2022-06-02); independent development under the
+junjiewwang account began at 1662805 ("add: scripts", 2025-09-10). Starting
+with this repository the project is maintained under a new name, with the
+netstack data plane, bridge gateway, container-name DNS, dashboard and MCP
+tooling developed independently.
+
+Kiri (the container runtime this project complements) is a separate project
+under the Apache License 2.0; Kiri Link is not affiliated with or endorsed by
+that project's maintainers.
+
+Third-party component notices are collected in THIRD_PARTY_NOTICES.md.

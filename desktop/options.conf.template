@@ -1,0 +1,11 @@
+# Kiri Link 宿主机端配置（每行一个指令）
+# addr 192.168.252.1/24
+# mtu 1400
+# host 127.0.0.1
+# port 2521
+# vm-http-port 2522
+# route 172.17.0.0/16
+# route 172.18.0.0/16 expose
+# iptables 172.17.0.0/16+172.18.0.0/16
+# container-dns docker
+# container-dns-port 53534

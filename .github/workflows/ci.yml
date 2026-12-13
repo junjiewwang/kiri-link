@@ -1,0 +1,49 @@
+name: ci
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+      - name: vet and test (host)
+        working-directory: desktop
+        run: go vet ./... && go test -race -count=1 ./...
+      - name: vet and test (vm)
+        working-directory: docker
+        run: go vet ./... && go test -race -count=1 ./...
+      - name: cross build
+        run: |
+          (cd desktop && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o /tmp/kiri-link .)
+          (cd docker && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /tmp/kiri-link-vm .)
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: ES module syntax
+        run: for f in desktop/dashboard/*.js; do node --check "$f"; done
+
+  scripts-and-docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shell syntax
+        run: for f in deploy/*.sh; do bash -n "$f"; done
+      - name: docs secret scan
+        run: |
+          set -e
+          ! grep -RIl -E '/Users/|~/.codebuddy|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|Bearer [A-Za-z0-9]|password *=|token *=|api[_-]?key *=' docs *.md
+      - name: dated docs layout
+        run: |
+          set -e
+          find docs -mindepth 1 -maxdepth 1 -type d | grep -Ev 'docs/[0-9]{4}-[0-9]{2}-[0-9]{2}$' && exit 1 || true

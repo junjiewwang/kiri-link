@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes are documented here. Format follows conventional commits;
+see `CONTRIBUTING.md` for the release flow.
+
+## 0.1.0 (unreleased)
+
+First independent release under the Kiri Link name, derived from
+`wenjunxiao/mac-docker-connector` (MIT; see `NOTICE`).
+
+- Rebranded to `kiri-link`; fresh repository, own LICENSE notice, own tap and
+  GHCR namespace.
+- Netstack is the only VM data plane: removed the VM tun data plane, the
+  `vm-link` managers, managed iptables/route/DNS rules and the SSE link stream.
+- Removed the legacy `token`/`expose` external-access feature and the old
+  Python link-manager / IDE skill directories. `route ... expose` (a route
+  marker used by the desired state and MCP) is unchanged.
+- Unified module paths under `github.com/junjiewwang/kiri-link/*` with a root
+  `go.work`; version is injectable via ldflags.
+- Published the dated development logs with personal paths redacted, and wrote
+  product docs (`ARCHITECTURE.md`, `API_CONTRACT.md`,
+  `KIRI_COMPATIBILITY.md`, `LIMITATIONS.md`).
+- Added CI (Go tests/vet, JS syntax, shell syntax, docs secret scan) and a
+  tag-based release workflow.

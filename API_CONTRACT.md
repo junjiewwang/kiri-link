@@ -1,0 +1,78 @@
+# API and config contract
+
+All host APIs listen on `127.0.0.1:2521`; the VM API listens on
+`127.0.0.1:2522` inside the Kiri container and is reachable from the host via
+`/api/vm/*`. Neither is authenticated: the loopback-only binding is the
+boundary. MCP uses the same host API.
+
+## Config lines (`/opt/homebrew/etc/kiri-link.conf`)
+
+| Line | Meaning |
+|---|---|
+| `addr 192.168.252.1/24` | host end of the tunnel |
+| `port 2521` | UDP tunnel / dashboard port |
+| `vm-http-port 2522` | VM API port |
+| `route <CIDR> [expose]` | route released on the Mac; `expose` is a route marker, not the removed external-access feature |
+| `iptables <A>+<B>` / `iptables <A>-<B>` | connect / disconnect a pair of subnets |
+| `container-dns docker` | suffix for `<name>.docker` |
+| `container-dns-port 53534` | resolver port |
+
+Unknown lines are logged as a warning and ignored, so an old config does not
+prevent startup.
+
+## Desired state
+
+PUT `/api/desired-state` (host side proxies to `/api/vm/desired-state`):
+
+```json
+{
+  "routes": [{"network": "172.17.0.0/16", "expose": false}],
+  "iptables_pairs": [{"subnet_a": "172.17.0.0/16", "subnet_b": "172.18.0.0/16", "connect": true}],
+  "generated_at": "2026-12-11T19:49:43+08:00",
+  "source": "desktop-config"
+}
+```
+
+Types live on both sides (`desktop/vm_desired_state.go`,
+`docker/auto_reconciler.go`); the pair is canonicalized to one CIDR order.
+`GET /api/reconcile/status` returns `{control_plane_mode, desired,
+last_reconcile, last_error, unresolved}`.
+
+## Host API (subset)
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/status` | tunnel, routes and counters |
+| GET | `/api/config` | parsed config |
+| GET | `/api/config/raw`, PUT | raw config file |
+| POST/DELETE | `/api/config/route`, `/api/config/iptables` | config writes |
+| GET | `/api/routes/verify`, POST `/api/routes/fix` | route diagnostics |
+| GET | `/api/subnets`, `/api/config/discover` | candidate subnets |
+| GET | `/api/containers`, `/api/container-dns/status` | names and resolver |
+| PUT | `/api/config/container-dns` | set/clear the suffix |
+| GET | `/api/vm/*` | reverse proxy to the VM API |
+
+## VM API
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/health` | health + data plane name + version |
+| GET | `/api/dataplane/status` | counters, destinations, gateway view |
+| POST | `/api/dataplane/gateway/reprobe` | retest one pair or all |
+| GET/PUT | `/api/desired-state` | desired state |
+| GET | `/api/reconcile/status` | last reconcile result |
+| GET | `/api/docker/containers` | container inventory from the Docker socket |
+| GET | `/api/docker/subnets` | discovered bridge subnets |
+
+## MCP
+
+`kiri-link mcp [-host 127.0.0.1] [-port 2521]` speaks stdio JSON-RPC; stdout
+carries only protocol frames. 11 tools: `get_status`, `list_routes`,
+`list_subnets`, `list_containers`, `check_connectivity`, `allow_route`,
+`remove_route`, `connect_subnets`, `remove_subnet_pair`,
+`reprobe_subnet_pair`, `set_container_dns`. Removals require `confirm: true`;
+write tools accept `wait_sec` (default 15 s). IDE config example:
+
+```json
+{"mcpServers": {"kiri-link": {"command": "/opt/homebrew/bin/kiri-link", "args": ["mcp", "-port", "2521"]}}}
+```
