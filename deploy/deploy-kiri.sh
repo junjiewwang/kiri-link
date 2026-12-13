@@ -66,6 +66,8 @@ DEFAULT_RESTART="always"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 DOCKER_DIR="${PROJECT_ROOT}/docker"
+# A source build has no release tag: label /api/health with the short commit SHA.
+VM_VERSION="$(git -C "$PROJECT_ROOT" rev-parse --short HEAD 2>/dev/null || echo dev)"
 
 # 颜色、日志和 run_cmd（--dry-run 时只打印）是三个部署脚本共用的
 source "${SCRIPT_DIR}/common.sh"
@@ -167,7 +169,8 @@ do_build() {
         return
     fi
     log_step "构建镜像 ${IMAGE}（构建失败时脚本在这里停住，不动正在运行的容器）"
-    d build -q -t "$IMAGE" "$DOCKER_DIR"
+    log_info "版本标记: ${VM_VERSION}"
+    d build -q -t "$IMAGE" --build-arg "VERSION=${VM_VERSION}" "$DOCKER_DIR"
     if [ "$DRY_RUN" != true ]; then
         log_info "镜像已构建: ${IMAGE} ($(q image inspect "$IMAGE" --format '{{.Id}}' | cut -c8-19))"
     fi

@@ -47,7 +47,7 @@
 
 ## 未完成 / 遗留问题
 
-- 源码构建的 VM 镜像未注入版本，`/api/health` 仍报 `version=dev`。
+- 源码构建的 VM 镜像版本注入已另行实施，见 `vm-version-injection.md`。
 - 公式 `version` 仍为 `0.1.0`，靠 `revision 1` 触发升级；打 release tag 后
   应按注释改用 release tarball 并重算 sha256。
 - root 服务由 `sudo brew services` 管理；非交互终端无 sudo 时间戳，本次靠本机
