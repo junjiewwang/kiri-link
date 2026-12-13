@@ -49,6 +49,10 @@
 - **远端首跑 CI 抓到一个 CI 配置缺陷**：`desktop/` 只有 `net_darwin.go`/`net_windows.go`，
   在 ubuntu runner 上 `go vet` 报 `undefined: setup`（本地 macOS 检查通过掩盖了它）。
   已把 host 检查拆到 `macos-latest`、VM 检查留在 `ubuntu-latest`。
+- **第二次 CI 又暴露能力问题**：Linux 网桥网关的 echo socket 测试需要 `NET_RAW`，
+  在 runner 上直接跑会报 `an echo socket was left open with its bridge`
+  （交接文档本就要求 `--cap-add NET_RAW` 的 Linux 容器）。已把 VM 测试放进
+  `golang:1.25` 容器并加 `--cap-add NET_RAW`，vet 与交叉构建仍留在 runner。
 
 ## 未完成 / 遗留
 

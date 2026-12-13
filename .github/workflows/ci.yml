@@ -28,9 +28,17 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.25'
-      - name: vet and test (vm)
+      - name: vet (vm)
         working-directory: docker
-        run: go vet ./... && go test -race -count=1 ./...
+        run: go vet ./...
+      - name: test (vm, raw sockets need NET_RAW)
+        # The gateway's echo sockets only exist on Linux, and need CAP_NET_RAW:
+        # run them in the same Linux container shape used for local verification.
+        run: |
+          docker run --rm --net host --cap-add NET_RAW \
+            -v "$GITHUB_WORKSPACE":/src:ro -w /src/docker \
+            -e GOCACHE=/tmp/gocache -e HOME=/tmp \
+            golang:1.25 go test -race -count=1 ./...
       - name: cross build
         run: (cd docker && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /tmp/kiri-link-vm .)
 
