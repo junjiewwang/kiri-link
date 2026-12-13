@@ -5,8 +5,9 @@ on:
   pull_request:
 
 jobs:
-  go:
-    runs-on: ubuntu-latest
+  host:
+    # desktop/ only has net_darwin.go and net_windows.go: vet needs a darwin runner.
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -15,13 +16,23 @@ jobs:
       - name: vet and test (host)
         working-directory: desktop
         run: go vet ./... && go test -race -count=1 ./...
+      - name: cross build
+        run: |
+          (cd desktop && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o /tmp/kiri-link .)
+          (cd desktop && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o /tmp/kiri-link.exe .)
+
+  vm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
       - name: vet and test (vm)
         working-directory: docker
         run: go vet ./... && go test -race -count=1 ./...
       - name: cross build
-        run: |
-          (cd desktop && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o /tmp/kiri-link .)
-          (cd docker && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /tmp/kiri-link-vm .)
+        run: (cd docker && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /tmp/kiri-link-vm .)
 
   frontend:
     runs-on: ubuntu-latest

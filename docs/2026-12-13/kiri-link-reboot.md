@@ -46,6 +46,9 @@
   `LinkManager`、`-dataplane`、`NameTun`、`/api/config/token|expose`、`192.168.251`；
   `route ... expose` 标记保留（MCP 与期望状态仍在用）。
 - 当前新仓库 152 个文件，`git status` 全部为未跟踪（全新仓库、尚未提交）。
+- **远端首跑 CI 抓到一个 CI 配置缺陷**：`desktop/` 只有 `net_darwin.go`/`net_windows.go`，
+  在 ubuntu runner 上 `go vet` 报 `undefined: setup`（本地 macOS 检查通过掩盖了它）。
+  已把 host 检查拆到 `macos-latest`、VM 检查留在 `ubuntu-latest`。
 
 ## 未完成 / 遗留
 
