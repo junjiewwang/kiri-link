@@ -11,7 +11,28 @@ import (
 
 	"github.com/junjiewwang/kiri-link/docker/internal/dataplane"
 	"github.com/junjiewwang/kiri-link/docker/internal/dockerapi"
+	"github.com/junjiewwang/kiri-link/docker/internal/infra"
 )
+
+// captureCommands records the external commands a test would have run.
+func captureCommands(t *testing.T) *[]string {
+	t.Helper()
+	var commands []string
+	previous := infra.SwapRunner(fakeCommandRunner{func(name string, args ...string) ([]byte, []byte, error) {
+		commands = append(commands, strings.Join(append([]string{name}, args...), " "))
+		return nil, nil, nil
+	}})
+	t.Cleanup(func() { infra.SwapRunner(previous) })
+	return &commands
+}
+
+type fakeCommandRunner struct {
+	run func(name string, args ...string) ([]byte, []byte, error)
+}
+
+func (r fakeCommandRunner) Run(name string, args ...string) ([]byte, []byte, error) {
+	return r.run(name, args...)
+}
 
 type fakeSink struct {
 	calls [][]string

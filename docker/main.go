@@ -165,7 +165,6 @@ func run(ctx context.Context, cfg *config) error {
 	go dp.Run(ctx, in, out)
 	go send(ctx, udp, out)
 
-	controls := newLegacyControls(addresses.localIP)
 	if cfg.mode == serviceMode {
 		reconciler := NewAutoReconciler(dest, gateway)
 		reconciler.Start()
@@ -207,8 +206,6 @@ recv:
 				break recv
 			case in <- append([]byte(nil), d.Packet...):
 			}
-		case tunnel.Control:
-			controls.apply(d.Commands())
 		}
 	}
 	<-ctx.Done()

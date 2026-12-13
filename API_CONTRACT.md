@@ -50,6 +50,7 @@ last_reconcile, last_error, unresolved}`.
 | GET | `/api/subnets`, `/api/config/discover` | candidate subnets |
 | GET | `/api/containers`, `/api/container-dns/status` | names and resolver |
 | PUT | `/api/config/container-dns` | set/clear the suffix |
+| PUT | `/api/config/basic` | hot-reload `loglevel` |
 | GET | `/api/vm/*` | reverse proxy to the VM API |
 
 ## VM API

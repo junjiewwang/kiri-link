@@ -20,9 +20,10 @@ Cytoscape.js and the fonts are vendored, so no runtime CDN is involved.
   destination from the connector process itself. No `NET_ADMIN`, no
   `/dev/net/tun`, and no kernel forwarding chain is involved. This is why the
   Kiri firewall that drops forwarded cross-subnet traffic does not apply.
-- The two ends speak the original UDP tunnel protocol
-  (`docker/internal/tunnel/`), including its heartbeat and legacy control
-  frames. This wire protocol is unchanged by the fork.
+- The two ends speak the UDP tunnel protocol derived from upstream
+  (`docker/internal/tunnel/`): a one-byte heartbeat and raw IP packets.
+  The upstream legacy control frame (DNS/hosts/proxy rules) had no consumer
+  and is no longer part of the wire protocol.
 
 ## Control plane
 

@@ -32,12 +32,10 @@ var (
 	iptables       = make(map[string]bool)
 	logLevel       = "INFO"
 	localIP        = net.IP(make([]byte, 4))
-	pong           = false
 	cliAddr        = ""
 	bind           = true
 	logfile        = ""
 	leveledBackend logging.LeveledBackend
-	hosts          = ""
 )
 
 func init() {
@@ -50,7 +48,6 @@ func init() {
 	flag.StringVar(&configFile, "config", configFile, "config file")
 	flag.BoolVar(&watch, "watch", watch, "watch config file")
 	flag.StringVar(&logLevel, "log-level", logLevel, "log level")
-	flag.BoolVar(&pong, "pong", pong, "pong")
 	flag.StringVar(&cliAddr, "cli", cliAddr, "udp client address")
 	flag.BoolVar(&bind, "bind", bind, "bind to interface")
 	flag.StringVar(&logfile, "log-file", logfile, "log file")

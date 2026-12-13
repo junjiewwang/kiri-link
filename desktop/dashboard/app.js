@@ -164,10 +164,7 @@ const actions = {
   'del-route': el => run(() => api.route('DELETE', el.dataset.network)),
   'add-iptables': () => run(() => api.iptables('POST', val('cfgIptA').trim(), val('cfgIptB').trim())),
   'del-iptables': el => run(() => api.iptables('DELETE', el.dataset.a, el.dataset.b)),
-  'save-hosts': () => run(() => api.hosts(val('cfgHosts').trim())),
-  'add-proxy': () => run(() => api.proxy('POST', val('cfgProxy').trim())),
-  'del-proxy': el => run(() => api.proxy('DELETE', el.dataset.rule)),
-  'save-basic': () => run(() => api.basic(val('cfgLogLevel'), val('cfgPong') === 'on')),
+  'save-basic': () => run(() => api.basic(val('cfgLogLevel'))),
   discover: async () => {
     try { ui.discover = await api.discover(); await load(); }
     catch (e) { toast(`发现失败：${e.message}`, 'error'); }
@@ -178,7 +175,6 @@ const actions = {
     return run(() => api.containerDNS(val('cfgDNSSuffix').trim(), port));
   },
   'disable-container-dns': () => run(() => api.containerDNS('', 0)),
-  'toggle-advanced': () => { ui.advancedOpen = !ui.advancedOpen; render(); },
   'clear-search': () => {
     ui.search = '';
     ui.forms.search = '';

@@ -46,9 +46,6 @@ func loadConfig(iface *water.Interface, init bool) *water.Interface {
 	re := regexp.MustCompile(`^\s*(\w+\S+)(?:\s+(.*))?$`)
 	news := make(map[string]bool)
 	iptables1 := make(map[string]bool)
-	if proxyServer != nil {
-		proxyServer.StartClear()
-	}
 	br := bufio.NewReader(fi)
 	for {
 		a, _, c := br.ReadLine()
@@ -90,8 +87,6 @@ func loadConfig(iface *water.Interface, init bool) *water.Interface {
 				if v, err := strconv.Atoi(val); err == nil {
 					MTU = v
 				}
-			case "pong":
-				pong = val == "on" || val == "true"
 			case "container-dns":
 				containerDNS = val
 			case "container-dns-port":
@@ -112,10 +107,6 @@ func loadConfig(iface *water.Interface, init bool) *water.Interface {
 					val = fmt.Sprintf("%s %s", vals[1], vals[0])
 				}
 				iptables1[val] = join
-			case "hosts":
-				hosts = val
-			case "proxy":
-				GetProxyServer().Add(val)
 			default:
 				logger.Warningf("unknown action => %s\n", match[1])
 			}
@@ -135,10 +126,6 @@ func loadConfig(iface *water.Interface, init bool) *water.Interface {
 		for k, v := range iptables1 {
 			iptables[k] = v
 		}
-	}
-	if proxyServer != nil {
-		proxyServer.EndClear()
-		proxyServer.Start(localIP)
 	}
 	logger.Debugf("routes %s => %s\n", map2json(routes), map2json(news))
 	var delKeys []string
@@ -179,9 +166,6 @@ func loadConfig(iface *water.Interface, init bool) *water.Interface {
 	}
 	containerDNSRuntime.noteConfig(containerDNS, containerDNSPort)
 	forgetDiscovered() // the config having changed is what dates a discovery
-	if clientConnected() {
-		sendLegacyControls(cli, hosts)
-	}
 	news = nil
 	iptables1 = nil
 	syncDesiredStateAsync("load-config")
@@ -193,16 +177,6 @@ func map2json(m interface{}) string {
 		return string(b)
 	}
 	return ""
-}
-
-func appendConfig(data []byte) {
-	fd, err := os.OpenFile(configFile, os.O_RDWR|os.O_APPEND, 0644)
-	if err != nil {
-		return
-	}
-	fd.WriteString("\n")
-	fd.Write(data)
-	fd.Close()
 }
 
 func sendConfig() {
@@ -252,8 +226,6 @@ type ConfigJSON struct {
 	Basic            BasicConfig      `json:"basic"`
 	Routes           []RouteConfig    `json:"routes"`
 	Iptables         []IptablesConfig `json:"iptables"`
-	Hosts            string           `json:"hosts"`
-	Proxies          []string         `json:"proxies"`
 	ContainerDNS     string           `json:"container_dns"`
 	ContainerDNSPort int              `json:"container_dns_port"`
 	ConfigFile       string           `json:"config_file"`
@@ -266,7 +238,6 @@ type BasicConfig struct {
 	MTU        int    `json:"mtu"`
 	Host       string `json:"host"`
 	LogLevel   string `json:"loglevel"`
-	Pong       bool   `json:"pong"`
 	VmHTTPPort int    `json:"vm_http_port"`
 }
 
@@ -304,7 +275,6 @@ func parseConfigToJSON() (*ConfigJSON, error) {
 			MTU:        MTU,
 			Host:       host,
 			LogLevel:   logLevel,
-			Pong:       pong,
 			VmHTTPPort: vmHTTPPort,
 		},
 		ContainerDNS:     containerDNS,
@@ -366,14 +336,8 @@ func parseConfigToJSON() (*ConfigJSON, error) {
 			if v, err := dnsPort(val); err == nil {
 				cfg.ContainerDNSPort = v
 			}
-		case "hosts":
-			cfg.Hosts = val
-		case "proxy":
-			cfg.Proxies = append(cfg.Proxies, val)
 		case "loglevel":
 			cfg.Basic.LogLevel = val
-		case "pong":
-			cfg.Basic.Pong = (val == "on" || val == "true")
 		case "addr":
 			cfg.Basic.Addr = val
 		case "port":
@@ -573,68 +537,4 @@ func discoverDockerSubnets() ([]DockerSubnet, error) {
 	}
 
 	return subnets, nil
-}
-
-func loadHosts(buf *bytes.Buffer, hosts string) {
-	if hosts == "" {
-		return
-	}
-	re := regexp.MustCompile(`^\s*(".*"|\S*)\s+((?:[\w.+-]+\s*){1,})$`)
-	match := re.FindStringSubmatch(hosts)
-	if match == nil {
-		logger.Warningf("invalid hosts config: %v\n", hosts)
-		return
-	}
-	fi, err := os.Open(match[1])
-	if err != nil {
-		logger.Warningf("invalid hosts file: %v\n", match[1])
-		return
-	}
-	defer fi.Close()
-	dns := match[2]
-	if buf.Len() > 0 {
-		buf.WriteString(",")
-	}
-	buf.WriteString("dns ")
-	buf.WriteString(dns)
-	domain_arr := strings.Split(strings.TrimSpace(regexp.MustCompile(`\s+`).ReplaceAllString(dns, " ")), " ")
-	domain_match := func(s string) bool {
-		for _, val := range domain_arr {
-			for _, d := range strings.Split(s, " ") {
-				if strings.HasSuffix(d, val) {
-					return true
-				}
-			}
-		}
-		return false
-	}
-	re = regexp.MustCompile(`^\s*(\d+[\d.]+)\s+([^#]+)\s*(#.*)?$`)
-	br := bufio.NewReader(fi)
-	for {
-		a, _, c := br.ReadLine()
-		if c == io.EOF {
-			break
-		}
-		s := string(a)
-		match := re.FindStringSubmatch(s)
-		if match != nil {
-			if strings.Contains(match[3], "kiri-link:ignore") {
-				continue
-			}
-			if !domain_match(match[2]) && !strings.Contains(match[3], "kiri-link:resolve") {
-				continue
-			}
-			if buf.Len() > 0 {
-				buf.WriteString(",")
-			}
-			buf.WriteString("host ")
-			if match[1] == "127.0.0.1" {
-				buf.WriteString(localIP.String())
-			} else {
-				buf.WriteString(match[1])
-			}
-			buf.WriteString(" ")
-			buf.WriteString(match[2])
-		}
-	}
 }

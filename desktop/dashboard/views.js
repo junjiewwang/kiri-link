@@ -145,16 +145,13 @@ export function renderConfig() {
     `<div class="row" style="margin-top:12px">` +
     `<select data-field="cfgLogLevel">${['DEBUG', 'INFO', 'WARNING', 'ERROR'].map(v =>
       `<option value="${v}"${v === (ui.forms.cfgLogLevel ?? basic.loglevel ?? 'INFO') ? ' selected' : ''}>${v}</option>`).join('')}</select>` +
-    `<select data-field="cfgPong">${['off', 'on'].map(v =>
-      `<option value="${v}"${v === (ui.forms.cfgPong ?? (basic.pong ? 'on' : 'off')) ? ' selected' : ''}>pong ${v}</option>`).join('')}</select>` +
     `<button class="btn" data-act="save-basic">保存</button></div>`;
 
   const dns = ui.dns || {};
   const dnsStatus = dns.enabled
     ? `状态：${dns.listening ? '运行中' : (dns.start_error || '未运行')} · resolver ${esc(dns.resolver_path || '--')}${dns.resolver_exists ? '（已写入）' : '（未找到）'}`
     : '未启用；保存后会在配置热加载时生效';
-  const containerDNS = `<div class="notice">方向：Mac 解析容器名。下节的 hosts 是反方向（VM 解析 Mac 主机名），仅 tun 数据面可用。</div>` +
-    `<div class="field" style="margin-top:12px"><label>container-dns 后缀</label>` +
+  const containerDNS = `<div class="field" style="margin-top:12px"><label>container-dns 后缀</label>` +
     input('cfgDNSSuffix', cfg.container_dns || '', 'docker') + `</div>` +
     `<div class="field"><label>container-dns-port 端口</label>` +
     input('cfgDNSPort', String(cfg.container_dns_port || 53534), '53534') + `</div>` +
@@ -212,15 +209,6 @@ export function renderConfig() {
     `<div class="pair-meta">${esc(pairMeta)}；点 + 添加双向互通。</div></div>`;
   const iptablesBody = `<div class="pair-kicker">+ 双向互通 / − 断开互通（netstack 网关不生效）</div>` +
     topology(rules, options) + pairForm + iptables;
-  const hosts = `<div class="notice">方向：VM 解析 Mac 主机名（把 Mac 的 hosts 同步给 VM 的 DNS 服务），仅 tun 数据面可用。</div>` +
-    `<div class="field" style="margin-top:12px"><label>hosts 配置</label>` +
-    input('cfgHosts', cfg.hosts || '', '/etc/hosts .local .inc') +
-    `<button class="btn" data-act="save-hosts">保存</button></div>`;
-  const proxies = configRows(cfg.proxies || [], ['Proxy Rule', '操作'],
-    p => `<tr><td>${esc(p)}</td><td><button class="btn danger" data-act="del-proxy" data-rule="${esc(p)}">删除</button></td></tr>`) ||
-    emptyState('暂无代理规则');
-  const proxiesBody = hosts + proxies + `<div class="row" style="margin-top:12px">` +
-    input('cfgProxy', '', '127.0.0.1:80:80') + `<button class="btn primary" data-act="add-proxy">添加代理</button></div>`;
   const raw = ui.rawOpen
     ? `<textarea data-field="cfgRaw" spellcheck="false">${esc(ui.raw ?? '')}</textarea>` +
       `<div class="row" style="margin-top:10px"><button class="btn primary" data-act="save-raw">保存配置文件</button>` +
@@ -229,18 +217,8 @@ export function renderConfig() {
   const rawBody = `<button class="btn" data-act="toggle-raw">${ui.rawOpen ? '收起' : '展开'}原始配置</button>` +
     `<div style="margin-top:12px">${raw}</div>`;
 
-  const advanced = ui.advancedOpen
-    ? `<div class="panel-grid" style="margin-top:12px"><div>${panel('DNS & 代理', proxiesBody)}</div>` +
-      `<div>${panel('高级说明', '<div class="hint">旧版 expose / token 已移除；外部接入请用容器引擎自身的端口发布能力。</div>')}</div></div>`
-    : '';
-  const advancedPanel = `<div class="panel"><div class="panel-head"><h2 class="panel-title">高级 / 旧功能</h2>` +
-    `<span class="panel-note">${ui.advancedOpen ? '展开' : '折叠'}</span></div>` +
-    `<div class="hint">hosts / dns 重定向与 proxy 属于旧版配置；expose / token 已移除。</div>` +
-    `<button class="btn" style="margin-top:10px" data-act="toggle-advanced">${ui.advancedOpen ? '收起旧功能' : '展开旧功能'}</button>` +
-    advanced + `</div>`;
-
   return `<div class="panel-grid"><div>${panel('基础配置', basics)}${panel('容器名解析', containerDNS)}` +
-    `${panel('子网互通 (iptables)', iptablesBody, 'panelIptables', `${rules.length} 条规则 · ${options.length} 个候选网段`)}${advancedPanel}</div>` +
+    `${panel('子网互通 (iptables)', iptablesBody, 'panelIptables', `${rules.length} 条规则 · ${options.length} 个候选网段`)}</div>` +
     `<div>${panel('路由管理', routesBody, 'panelRoutes')}${panel('原始配置文件', rawBody)}</div></div>`;
 }
 

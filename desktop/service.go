@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"flag"
 	"fmt"
 	"log"
@@ -202,7 +201,6 @@ func (c *Connector) run() {
 	for rule, enabled := range iptables {
 		logger.Debugf("[CONFIG] IPTables rule '%s': %v", rule, enabled)
 	}
-	logger.Debugf("[CONFIG] Hosts config: %s", hosts)
 	c.iface = iface
 
 	// 输出网络诊断信息
@@ -307,16 +305,7 @@ func (c *Connector) run() {
 					logger.Infof("[CLIENT] Client change from %s to %v", lastCli, cli)
 				}
 				lastCli = cli.String()
-				logger.Infof("[CONFIG] Sending legacy DNS/hosts controls to new client %v", cli)
-				sendLegacyControls(cli, hosts)
 			}
-			continue
-		}
-
-		// 处理控制包
-		if data[0] == 1 && n > 1 {
-			logger.Debugf("[CONTROL] Received control packet from %v, size: %d", cli, n-1)
-			appendConfig(data[1:n])
 			continue
 		}
 
@@ -466,58 +455,5 @@ func logPacketDetails(data []byte, n int, direction string) {
 		case 11:
 			logger.Debugf("[PACKET %s] ICMP Time Exceeded", direction)
 		}
-	}
-}
-
-func sendLegacyControls(cli *net.UDPAddr, hosts string) {
-	logger.Infof("[CONTROL] Sending legacy DNS/hosts controls to client %v", cli)
-	logger.Debugf("[CONTROL] Hosts config: %s", hosts)
-
-	var reply bytes.Buffer
-	controlCount := 0
-	loadHosts(&reply, hosts)
-	l := reply.Len()
-
-	logger.Infof("[CONTROL] Prepared %d legacy control rules, total payload size: %d bytes", controlCount, l)
-
-	if l < 50 {
-		logger.Infof("[CONTROL] Sending to client %s: %d bytes - %s", cli, l, reply.String())
-	} else {
-		logger.Infof("[CONTROL] Sending to client %s: %d bytes (payload too large to display)", cli, l)
-	}
-
-	if l > 0 {
-		l16 := uint16(l)
-		tmp := reply.Bytes()
-
-		// 合并发送：header(3字节) + 第一个 data chunk 放在同一个 UDP 包中
-		// 这样大多数情况下（payload < MTU-3）只需一个 UDP 包就能完成控制传输
-		firstChunkSize := min(MTU-3, l)
-		merged := make([]byte, 3+firstChunkSize)
-		merged[0] = 1
-		merged[1] = byte(l16 >> 8)
-		merged[2] = byte(l16 & 0x00ff)
-		copy(merged[3:], tmp[:firstChunkSize])
-
-		logger.Debugf("[CONTROL] Sending merged header+data: %d bytes (header: 3, data: %d)", len(merged), firstChunkSize)
-		if err := tunnel.write(merged, cli); err != nil {
-			logger.Warningf("[CONTROL] Failed to send merged packet to %v: %v", cli, err)
-			return
-		}
-
-		// 发送剩余分片（如果 payload 超过 MTU-3）
-		chunks := 1
-		for i := firstChunkSize; i < l; i += MTU {
-			chunkSize := min(i+MTU, l) - i
-			logger.Debugf("[CONTROL] Sending chunk %d: %d bytes (offset %d-%d)", chunks+1, chunkSize, i, i+chunkSize-1)
-			if err := tunnel.write(tmp[i:min(i+MTU, l)], cli); err != nil {
-				logger.Warningf("[CONTROL] Failed to send chunk %d to %v: %v", chunks+1, cli, err)
-				return
-			}
-			chunks++
-		}
-		logger.Infof("[CONTROL] Successfully sent %d packet(s) to client %v (merged header+data)", chunks, cli)
-	} else {
-		logger.Infof("[CONTROL] No controls to send to client %v", cli)
 	}
 }

@@ -6,7 +6,7 @@ import (
 )
 
 // A VM-side heartbeat only goes out while the tunnel is idle, so any inbound
-// datagram (heartbeat, control or IP packet) is the evidence of a live client.
+// datagram (heartbeat or IP packet) is the evidence of a live client.
 // clientIdle is three heartbeats, the same threshold the health check used.
 const clientIdle = 15 * time.Second
 

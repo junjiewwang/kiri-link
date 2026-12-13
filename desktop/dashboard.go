@@ -121,9 +121,6 @@ func startDashboard() {
 		mux.HandleFunc("/api/config/raw", handleAPIConfigRaw)
 		mux.HandleFunc("/api/config/route", handleAPIConfigRoute)
 		mux.HandleFunc("/api/config/iptables", handleAPIConfigIptables)
-		mux.HandleFunc("/api/config/hosts", handleAPIConfigHosts)
-		mux.HandleFunc("/api/config/proxy", handleAPIConfigProxy)
-		mux.HandleFunc("/api/config/basic", handleAPIConfigBasic)
 		mux.HandleFunc("/api/config/discover", handleAPIConfigDiscover)
 		mux.HandleFunc("/api/config/container-dns", handleAPIConfigContainerDNS)
 		mux.HandleFunc("/api/containers", handleAPIContainers)
@@ -774,67 +771,7 @@ func handleAPIConfigIptables(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// handleAPIConfigHosts 更新 hosts 配置
-func handleAPIConfigHosts(w http.ResponseWriter, r *http.Request) {
-	if r.Method != "PUT" {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	var req struct {
-		Value string `json:"value"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeJSON(w, map[string]interface{}{"ok": false, "message": "无效的请求体"})
-		return
-	}
-
-	// 先删除旧的 hosts 行
-	_ = removeConfigLine(func(key, value string) bool { return key == "hosts" })
-
-	if req.Value != "" {
-		if err := addConfigLine("hosts " + req.Value); err != nil {
-			writeJSON(w, map[string]interface{}{"ok": false, "message": err.Error()})
-			return
-		}
-	}
-	writeJSON(w, map[string]interface{}{"ok": true, "message": "hosts 配置已更新"})
-}
-
-// handleAPIConfigProxy 添加或删除 proxy
-func handleAPIConfigProxy(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Rule string `json:"rule"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeJSON(w, map[string]interface{}{"ok": false, "message": "无效的请求体"})
-		return
-	}
-	if req.Rule == "" {
-		writeJSON(w, map[string]interface{}{"ok": false, "message": "rule 不能为空"})
-		return
-	}
-
-	switch r.Method {
-	case "POST":
-		if err := addConfigLine("proxy " + req.Rule); err != nil {
-			writeJSON(w, map[string]interface{}{"ok": false, "message": err.Error()})
-			return
-		}
-		writeJSON(w, map[string]interface{}{"ok": true, "message": fmt.Sprintf("proxy %s 已添加", req.Rule)})
-	case "DELETE":
-		if err := removeConfigLine(func(key, value string) bool {
-			return key == "proxy" && strings.TrimSpace(value) == req.Rule
-		}); err != nil {
-			writeJSON(w, map[string]interface{}{"ok": false, "message": err.Error()})
-			return
-		}
-		writeJSON(w, map[string]interface{}{"ok": true, "message": fmt.Sprintf("proxy %s 已删除", req.Rule)})
-	default:
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-	}
-}
-
-// handleAPIConfigBasic 更新基础配置（loglevel、pong 等可热加载项）
+// handleAPIConfigBasic 更新基础配置（loglevel 等可热加载项）
 func handleAPIConfigBasic(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "PUT" {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -842,7 +779,6 @@ func handleAPIConfigBasic(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		LogLevel *string `json:"loglevel"`
-		Pong     *bool   `json:"pong"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, map[string]interface{}{"ok": false, "message": "无效的请求体"})
@@ -863,19 +799,6 @@ func handleAPIConfigBasic(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		changes = append(changes, "loglevel="+*req.LogLevel)
-	}
-
-	if req.Pong != nil {
-		_ = removeConfigLine(func(key, value string) bool { return key == "pong" })
-		val := "off"
-		if *req.Pong {
-			val = "on"
-		}
-		if err := addConfigLine("pong " + val); err != nil {
-			writeJSON(w, map[string]interface{}{"ok": false, "message": err.Error()})
-			return
-		}
-		changes = append(changes, fmt.Sprintf("pong=%s", val))
 	}
 
 	writeJSON(w, map[string]interface{}{

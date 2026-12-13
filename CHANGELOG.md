@@ -15,6 +15,9 @@ First independent release under the Kiri Link name, derived from
 - Removed the legacy `token`/`expose` external-access feature and the old
   Python link-manager / IDE skill directories. `route ... expose` (a route
   marker used by the desired state and MCP) is unchanged.
+- Removed the unused upstream `hosts`/`proxy`/`pong` config, their dashboard
+  controls and API endpoints, and the legacy control frame from the UDP wire
+  protocol, together with the VM-side DNS server and command runner.
 - Unified module paths under `github.com/junjiewwang/kiri-link/*` with a root
   `go.work`; version is injectable via ldflags.
 - Published the dated development logs with personal paths redacted, and wrote

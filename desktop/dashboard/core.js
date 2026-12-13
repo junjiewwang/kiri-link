@@ -20,7 +20,6 @@ export const ui = {
   fixResult: '',
   error: '',
   loading: true,
-  advancedOpen: false,
   // Local combobox UI state: never part of a region key, so a poll cannot
   // close the list or drop what is being typed.
   combo: { open: null, query: {}, active: {} },

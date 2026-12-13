@@ -125,7 +125,8 @@ sudo brew services start kiri-link # root 服务，需要 TUN 权限
 ### 从旧项目迁移
 
 新项目使用新的配置文件 `/opt/homebrew/etc/kiri-link.conf` 与新的服务名。复制旧配置时
-删掉 `vm-link`、`token`、`expose` 行（这些功能已移除）；未知行只会告警，不会阻止启动。
+删掉 `vm-link`、`token`、`expose` 行（这些功能已移除）。上游遗留的 `hosts`、
+`proxy`、`pong` 行也已不再识别；未知行只会告警，不会阻止启动。
 `route ... expose` 是路由标记，不是旧功能，保留。IDE 里的 MCP 命令改成
 `/opt/homebrew/bin/kiri-link mcp -port 2521`。
 

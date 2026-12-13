@@ -18,6 +18,10 @@ tmp/
 docs/
 
 desktop/kiri-link
+desktop/desktop
+desktop/docker-connector
+docker/desktop-connector
+go.work.sum
 desktop/kiri-link-*.tar.gz
 desktop/kiri-link-*.zip
 desktop/kiri-link-*-sha256.txt
