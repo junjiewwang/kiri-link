@@ -66,4 +66,4 @@ jobs:
       - name: public docs secret scan
         run: |
           set -e
-          ! grep -RIl -E '/Users/|~/.codebuddy|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|Bearer [A-Za-z0-9]|password *=|token *=|api[_-]?key *=' *.md
+          ! grep -RIl -E '/Users/|~/.codebuddy|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|Bearer [A-Za-z0-9]|password *=|token *=|api[_-]?key *=' *.md docs/*.md

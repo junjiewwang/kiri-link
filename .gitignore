@@ -15,7 +15,6 @@ tmp/
 .vscode/
 .venv/
 .codebuddy/
-docs/
 
 desktop/kiri-link
 desktop/desktop

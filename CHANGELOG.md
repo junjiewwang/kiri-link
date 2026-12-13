@@ -25,3 +25,6 @@ First independent release under the Kiri Link name, derived from
   `KIRI_COMPATIBILITY.md`, `LIMITATIONS.md`).
 - Added CI (Go tests/vet, JS syntax, shell syntax, docs secret scan) and a
   tag-based release workflow.
+- Made the gateway/netstack wire tests deterministic (condition barriers
+  instead of fixed sleeps, no implicit reprobe) and started versioning the
+  `docs/` topic notes with the repository; CI now scans `docs/*.md` too.

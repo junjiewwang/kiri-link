@@ -38,14 +38,16 @@
 - [x] 条件屏障改造（两模块测试文件）
 - [x] reprobe 与 cleanup 竞态修复
 - [x] docs 纳入 git 管理与配套约定同步
-- [ ] 全套本地检查、记录更新、提交
+- [x] 全套本地检查、记录更新、提交
 
 ## 验证证据
 
 - 关键四用例 `-race -count=30` 全绿；`internal/dataplane` 整包 `-race -count=1`
   连跑 8 次全绿；`docker` 模块 `go test -race -count=1 ./...` 全绿。
-- `go vet ./internal/dataplane` 与改动文件 `gofmt -l` 通过。
-- `docs/*.md` 通过 CI 同款秘密扫描正则。
+- `go vet ./internal/dataplane`、两模块 `go vet`/`go test -race -count=1 ./...`、
+  dashboard `node --check`、`deploy/*.sh` `bash -n`、三平台交叉构建、改动文件
+  `gofmt -l`、`git diff --check` 全通过。
+- `*.md` 与 `docs/*.md` 通过 CI 同款秘密扫描正则。
 
 ## 未完成 / 遗留问题
 
