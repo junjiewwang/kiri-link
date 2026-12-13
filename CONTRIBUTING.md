@@ -42,7 +42,19 @@ with `--cap-add NET_RAW`.
 
 ## Releases
 
-Tags `vX.Y.Z` trigger `.github/workflows/release.yml`; GoReleaser builds both
-binaries with `-ldflags "-X main.version=<tag>"` and publishes checksums.
-The container image is published to `ghcr.io/junjiewwang/kiri-link-vm` and the
-Homebrew formula lives in `junjiewwang/homebrew-tap` (tap `junjiewwang/tap`).
+1. Update `CHANGELOG.md` (drop `unreleased`, add the release notes) and make
+   sure `main` CI is green.
+2. `git tag -a vX.Y.Z -m "vX.Y.Z"` and `git push origin vX.Y.Z` trigger
+   `.github/workflows/release.yml`: GoReleaser builds both binaries with
+   `-ldflags "-X main.version=<version>"` and publishes `checksums.txt`; the
+   VM image goes to `ghcr.io/junjiewwang/kiri-link-vm:<tag>` and `:latest`
+   with `VERSION=<tag>` injected by `build-args`.
+3. `bash deploy/bump-formula.sh vX.Y.Z` syncs the `junjiewwang/tap` formula
+   to that tag's source tarball: it computes the sha256, drops any `revision`,
+   runs `brew audit`/`style`, and commits/pushes the tap. It is idempotent and
+   has `--dry-run`. The formula builds from source and owns a `service` block,
+   so it uses GitHub's source tarball rather than GoReleaser's binary archives;
+   GoReleaser's `brews` section is intentionally not used.
+4. On the Mac: `brew reinstall --build-from-source junjiewwang/tap/kiri-link`,
+   then `sudo brew services restart kiri-link` (root service, interactive admin
+   auth), and check `/api/health`, `/api/config` and MCP `get_status`.

@@ -3,6 +3,11 @@
 All notable changes are documented here. Format follows conventional commits;
 see `CONTRIBUTING.md` for the release flow.
 
+## Unreleased
+
+- Added `deploy/bump-formula.sh` to sync the Homebrew formula to a release tag
+  and documented the release SOP in `CONTRIBUTING.md`.
+
 ## 0.1.0
 
 First independent release under the Kiri Link name, derived from
