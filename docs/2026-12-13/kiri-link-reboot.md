@@ -53,6 +53,10 @@
   在 runner 上直接跑会报 `an echo socket was left open with its bridge`
   （交接文档本就要求 `--cap-add NET_RAW` 的 Linux 容器）。已把 VM 测试放进
   `golang:1.25` 容器并加 `--cap-add NET_RAW`，vet 与交叉构建仍留在 runner。
+- **第三次 CI 仍偶发失败**：加上 NET_RAW 后只剩 1 个网关用例失败；本地 Kiri 用完全相同的
+  容器命令跑两次，第一次另一个用例失败、第二次全过，说明是继承来的
+  `gateway_test.go` 在 Linux 上的时序竞态（macOS 稳定，本次未改动该文件）。
+  CI 改为显式重试一次，并在 `LIMITATIONS.md` 记为待修遗留。
 
 ## 未完成 / 遗留
 

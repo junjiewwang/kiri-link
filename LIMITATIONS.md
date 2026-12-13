@@ -25,6 +25,12 @@ dated dev logs that hold the measurements.
   Do not expose port 2521 or 2522 externally.
 - **Only Kiri was tested**; native Linux Docker and Kiri compose support are
   unknown.
+- **Inherited wire-level gateway tests are flaky on Linux**: the same
+  `golang:1.25` + `--cap-add NET_RAW` container command fails one gateway test
+  and passes on the next run; on macOS they are stable. CI runs them with one
+  explicit retry, and two consecutive failures still fail the job. Root cause
+  is not located; fixing the cleanup race in
+  `docker/internal/dataplane/gateway_test.go` is follow-up work.
 
 The authoritative lists are the "未完成 / 遗留问题" sections of
 `docs/2026-12-10/bridge-gateway.md` and `docs/2026-12-11/deploy-kiri.md`.
