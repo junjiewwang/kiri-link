@@ -38,7 +38,7 @@
 - [x] 条件屏障改造（两模块测试文件）
 - [x] reprobe 与 cleanup 竞态修复
 - [x] docs 纳入 git 管理与配套约定同步
-- [x] 全套本地检查、记录更新、提交
+- [x] 全套本地检查、记录更新、提交与推送
 
 ## 验证证据
 
@@ -48,11 +48,12 @@
   dashboard `node --check`、`deploy/*.sh` `bash -n`、三平台交叉构建、改动文件
   `gofmt -l`、`git diff --check` 全通过。
 - `*.md` 与 `docs/*.md` 通过 CI 同款秘密扫描正则。
+- 推送后 CI run `49065318614` 一次通过：`host` / `frontend` / `scripts` / `vm`
+  四 job 全绿；`host` 的 "test VM packages on macOS" 与 Linux 的
+  "gateway wire tests on Linux" 步骤均为 success，未再重跑。
 
 ## 未完成 / 遗留问题
 
-- Linux `vm` job 的 `internal/dataplane` 仍为 `continue-on-error`：本机是 macOS，
-  未在带 `--cap-add NET_RAW` 的 Linux runner 上验证这批改动。取消该开关前需先观察
-  若干次 Linux CI；`gateway_wire_linux_test.go` 的 raw socket 时序假设未改动。
-- 代码改动与 docs 入库尚未推送；推送后需复核 CI 结论（`gh run view --json conclusion`
-  才是权威，`watch` 退出码曾不一致）。
+- Linux `vm` job 的 `internal/dataplane` 仍为 `continue-on-error`：run `49065318614`
+  的该步骤 success，但只有一次 Linux 观察，取消该开关前建议再观察若干次；
+  `gateway_wire_linux_test.go` 的 raw socket 时序假设未改动。
