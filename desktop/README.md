@@ -9,7 +9,7 @@ go test ./... -count=1
 go build -ldflags "-X main.version=<tag>" -o ../build/kiri-link .
 ```
 
-安装：`brew tap junjiewwang/brew && brew install kiri-link`，或从
+安装：`brew tap junjiewwang/tap && brew trust junjiewwang/tap && brew install kiri-link`，或从
 `github.com/junjiewwang/kiri-link/releases` 下载归档。配置模板见 `options.conf.template`，
 管理脚本见 `../deploy/deploy-desktop.sh`。
 

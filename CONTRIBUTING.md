@@ -5,7 +5,8 @@
 - `desktop/` — macOS host connector (Go module, embedded dashboard, MCP).
 - `docker/` — VM connector (Go module, netstack, gateway, VM API).
 - `deploy/` — deployment scripts; `common.sh` holds shared helpers.
-- `docs/YYYY-MM-DD/` — dated development logs (rules in `docs/.doc-rules.md`).
+- `docs/` — flat, topic-named documents; `implementation.md` is the single
+  implementation record (requirements, progress, open items).
 - Root `*.md` — product documentation, kept in sync with the code.
 
 ## Local checks
@@ -29,14 +30,15 @@ with `--cap-add NET_RAW`.
   `prefers-reduced-motion` behaviour.
 - Config/API changes update `API_CONTRACT.md` in the same change.
 - Commit messages follow conventional commits (`feat:`, `fix:`, `docs:`).
-- New dated docs go under `docs/YYYY-MM-DD/` and must not contain credentials,
-  email addresses, or user-home absolute paths. CI scans for these.
+- Docs stay flat and topic-named under `docs/`; no dated directories or
+  historical logs. They must not contain credentials, email addresses, or
+  user-home absolute paths. CI scans for these and for subdirectory layout.
 - Public docs (`README.md`, `ARCHITECTURE.md`, `LIMITATIONS.md`, …) are the
-  source of truth; dev logs are historical records and may mention old names.
+  source of truth; `docs/implementation.md` carries the implementation record.
 
 ## Releases
 
 Tags `vX.Y.Z` trigger `.github/workflows/release.yml`; GoReleaser builds both
 binaries with `-ldflags "-X main.version=<tag>"` and publishes checksums.
 The container image is published to `ghcr.io/junjiewwang/kiri-link-vm` and the
-Homebrew formula lives in `junjiewwang/homebrew-brew`.
+Homebrew formula lives in `junjiewwang/homebrew-tap` (tap `junjiewwang/tap`).

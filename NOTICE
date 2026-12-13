@@ -1,9 +1,13 @@
 Kiri Link
 =========
 
-Kiri Link is an independent derivative of `ghcr.io/junjiewwang/kiri-link`
+Kiri Link is an independent derivative of `wenjunxiao/mac-docker-connector`
 (MIT License, Copyright (c) 2020 Wenjun Xiao). The original copyright notice
 and permission notice are retained in LICENSE as the MIT license requires.
+
+The TUN-based host-to-VM tunnel, its UDP wire protocol and the
+configuration-driven route/iptables approach originate in that project;
+README.md credits the original author's design and knowledge.
 
 Divergence: the last upstream commit in the inherited lineage was 99c31d1
 ("add multi-subnet support", 2022-06-02); independent development under the

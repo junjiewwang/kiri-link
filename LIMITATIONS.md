@@ -1,15 +1,14 @@
 # Known limitations
 
-Documented from the development records, not guessed. Links point at the
-dated dev logs that hold the measurements.
+Documented from real-environment measurements, not guessed.
+`docs/implementation.md` holds the implementation record and the open-item list.
 
-- **IPv4 only**: inbound IPv4 fragments are dropped; IPv6 is not implemented
-  (`docs/2026-12-10/netstack-dataplane.md`).
+- **IPv4 only**: inbound IPv4 fragments are dropped; IPv6 is not implemented.
 - **ICMP** depends on an available raw or unprivileged ping socket; TCP/UDP
   are unaffected. The unprivileged path has not been measured on a real VM.
 - **Concurrent TCP**: with 16+ parallel downloads a few connections can take
   5–50 s while the median is 0.1–0.2 s; the existing tunnel path shows the
-  same symptom, root cause not located (`docs/2026-12-11/agent-context-handoff.md`).
+  same symptom, root cause not located.
 - **`rejected` gateway state** has only been covered by unit tests, not by an
   end-to-end run on Kiri (Kiri drops rather than rejects).
 - **Reconnect**: after a container restart, 2 of 24 netstack restarts showed a
@@ -35,5 +34,5 @@ dated dev logs that hold the measurements.
   race / raw-socket assumption in `docker/internal/dataplane/gateway_test.go`
   is follow-up work.
 
-The authoritative lists are the "未完成 / 遗留问题" sections of
-`docs/2026-12-10/bridge-gateway.md` and `docs/2026-12-11/deploy-kiri.md`.
+The authoritative open-item list is the "未完成 / 遗留" section of
+`docs/implementation.md`.

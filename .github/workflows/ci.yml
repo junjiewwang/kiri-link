@@ -67,7 +67,7 @@ jobs:
         run: |
           set -e
           ! grep -RIl -E '/Users/|~/.codebuddy|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|Bearer [A-Za-z0-9]|password *=|token *=|api[_-]?key *=' docs *.md
-      - name: dated docs layout
+      - name: flat docs layout
         run: |
           set -e
-          find docs -mindepth 1 -maxdepth 1 -type d | grep -Ev 'docs/[0-9]{4}-[0-9]{2}-[0-9]{2}$' && exit 1 || true
+          find docs -mindepth 1 -maxdepth 1 -type d | grep . && exit 1 || true
