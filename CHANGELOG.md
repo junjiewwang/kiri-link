@@ -3,7 +3,7 @@
 All notable changes are documented here. Format follows conventional commits;
 see `CONTRIBUTING.md` for the release flow.
 
-## 0.1.0 (unreleased)
+## 0.1.0
 
 First independent release under the Kiri Link name, derived from
 `wenjunxiao/mac-docker-connector` (MIT; see `NOTICE`).
@@ -28,3 +28,5 @@ First independent release under the Kiri Link name, derived from
 - Made the gateway/netstack wire tests deterministic (condition barriers
   instead of fixed sleeps, no implicit reprobe) and started versioning the
   `docs/` topic notes with the repository; CI now scans `docs/*.md` too.
+- Source-built VM images report their commit SHA in `/api/health`; release
+  builds inject the tag instead.
