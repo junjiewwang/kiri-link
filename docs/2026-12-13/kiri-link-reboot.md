@@ -57,6 +57,9 @@
   容器命令跑两次，第一次另一个用例失败、第二次全过，说明是继承来的
   `gateway_test.go` 在 Linux 上的时序竞态（macOS 稳定，本次未改动该文件）。
   CI 改为显式重试一次，并在 `LIMITATIONS.md` 记为待修遗留。
+- **重试也不稳定**：hosted Linux runner 上两次重试都失败、失败用例数在多次运行间变化
+  （本地 Kiri 同样是间歇失败）。最终 CI 定型：Linux 跑确定性包、macOS 跑整个 VM 模块
+  （网关 wire 套件在 macOS 稳定），Linux wire 套件保留为 `continue-on-error` 的可见步骤。
 
 ## 未完成 / 遗留
 
