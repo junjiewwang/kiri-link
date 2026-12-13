@@ -44,19 +44,53 @@ Kiri 解决了「在 Mac 上跑容器」，但它的转发防火墙会丢掉内�
 
 ## 架构
 
-```
-macOS 宿主机                                  Kiri VM
-┌───────────────────────────┐              ┌──────────────────────────────┐
-│ kiri-link (root 服务)      │   UDP 隧道   │ kiri-link-vm (host 网络)      │
-│  ├─ TUN 设备 / 内核路由    │◄────────────►│  ├─ netstack 用户态栈         │
-│  ├─ Dashboard 127.0.0.1:2521│  2521      │  ├─ HTTP API 127.0.0.1:2522  │
-│  ├─ container-dns :53534   │              │  ├─ 网桥网关 / 网段对状态机   │
-│  └─ MCP (stdio, 仅回环)    │              │  └─ Docker socket 容器清单    │
-└───────────────────────────┘              └──────────────────────────────┘
+```mermaid
+flowchart LR
+  subgraph mac["macOS 宿主机"]
+    app["浏览器 / CLI / IDE Agent"]
+    conf["kiri-link.conf<br/>唯一策略来源"]
+    host["kiri-link（root 服务）"]
+    tun["TUN utun0 + 内核路由"]
+    dns["container-dns :53534<br/>容器名.docker"]
+    ui["Dashboard :2521 / MCP 11 工具"]
+    conf --> host
+    app --> host
+    host --> tun
+    host --> dns
+    host --> ui
+  end
+
+  subgraph vm["Kiri VM（docker context kiri）"]
+    relay["UDP 代发 :2521<br/>需合入 Kiri PR 1329"]
+    vmb["kiri-link-vm（--network host）"]
+    ns["netstack 用户态栈<br/>TCP/UDP/ICMP 本地终结"]
+    gw["网桥网关<br/>iptables 网段对"]
+    api["VM HTTP API :2522<br/>期望状态收敛"]
+    net1["容器网段 172.18.0.0/16"]
+    net2["容器网段 172.19.0.0/16"]
+    relay --> vmb
+    vmb --> ns
+    vmb --> gw
+    vmb --> api
+    ns --> net1
+    ns --> net2
+    gw -.->|跨网段互通| net1
+    gw -.->|跨网段互通| net2
+  end
+
+  tun <-->|"UDP 隧道 2521"| relay
+  conf -.->|"routes + iptables_pairs，30 秒重推"| api
 ```
 
-宿主机配置是唯一策略来源：`route`/`iptables`/`container-dns` 行 → 期望状态 → VM 收敛。
+一眼看清价值：Mac 上的应用按**容器 IP 访问任意端口**（`tun` → UDP 隧道 → `netstack`），
+用 `容器名.docker` 解析到容器地址（`dns`），并让两个容器网段经 `gw` 互通；
+`kiri-link.conf` 是唯一策略来源，dashboard 与 MCP 只是读写这套状态的操作面。
 细节见 `ARCHITECTURE.md` 与 `API_CONTRACT.md`。
+
+**适不适合你**：需要 macOS + Kiri 且已合入
+[#1329](https://github.com/libracoder/kiri/pull/1329)；只处理 IPv4，
+原生 Linux Docker、IPv6 与 IP 分片未验证或未实现，dashboard/VM API/MCP 只连回环且无鉴权
+（见 `LIMITATIONS.md`）。
 
 ## 快速开始（Kiri）
 
