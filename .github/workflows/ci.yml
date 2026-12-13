@@ -57,17 +57,13 @@ jobs:
       - name: ES module syntax
         run: for f in desktop/dashboard/*.js; do node --check "$f"; done
 
-  scripts-and-docs:
+  scripts:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: shell syntax
         run: for f in deploy/*.sh; do bash -n "$f"; done
-      - name: docs secret scan
+      - name: public docs secret scan
         run: |
           set -e
-          ! grep -RIl -E '/Users/|~/.codebuddy|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|Bearer [A-Za-z0-9]|password *=|token *=|api[_-]?key *=' docs *.md
-      - name: flat docs layout
-        run: |
-          set -e
-          find docs -mindepth 1 -maxdepth 1 -type d | grep . && exit 1 || true
+          ! grep -RIl -E '/Users/|~/.codebuddy|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|Bearer [A-Za-z0-9]|password *=|token *=|api[_-]?key *=' *.md

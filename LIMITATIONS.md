@@ -1,7 +1,6 @@
 # Known limitations
 
 Documented from real-environment measurements, not guessed.
-`docs/implementation.md` holds the implementation record and the open-item list.
 
 - **IPv4 only**: inbound IPv4 fragments are dropped; IPv6 is not implemented.
 - **ICMP** depends on an available raw or unprivileged ping socket; TCP/UDP
@@ -34,5 +33,5 @@ Documented from real-environment measurements, not guessed.
   race / raw-socket assumption in `docker/internal/dataplane/gateway_test.go`
   is follow-up work.
 
-The authoritative open-item list is the "未完成 / 遗留" section of
-`docs/implementation.md`.
+Further open items are tracked as GitHub issues; `CHANGELOG.md` records what
+shipped in each release.

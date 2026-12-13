@@ -139,7 +139,8 @@ sudo brew services start kiri-link # root 服务，需要 TUN 权限
 - 本机全量替换后，Mac 直连 `172.18.0.5:8080` 返回 200、跨网段 `172.19.0.2:4318` 可达；
   9 条路由与 1 个网段对由新宿主机端推送到新 VM 端收敛。
 
-以上测量与本机替换过程汇总在 `docs/implementation.md`。
+以上测量来自真实环境验收，公开发布的能力与边界以 `README.md`、`LIMITATIONS.md`
+与 `KIRI_COMPATIBILITY.md` 为准。
 
 ## 已知边界
 
@@ -153,9 +154,8 @@ go test ./...        # 在 desktop/ 与 docker/ 两个模块下（根有 go.work
 bash deploy/deploy-kiri.sh --dry-run
 ```
 
-`docs/` 采用扁平的主题式文档，只保留当前有效内容（`docs/implementation.md` 记录需求、
-进展与遗留），不保留按日期归档的历史开发日志。当前代码与配置以本 README 及
-`ARCHITECTURE.md` 为准。贡献方式见 `CONTRIBUTING.md`。
+`docs/` 不入库：本地按主题维护特性、修复与测试记录，仅供开发时参考。当前代码与配置
+以本 README 及 `ARCHITECTURE.md` 为准。贡献方式见 `CONTRIBUTING.md`。
 
 ## 许可
 

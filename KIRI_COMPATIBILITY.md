@@ -20,8 +20,8 @@ is a separate project (Apache-2.0).
 | one-command deploy with rollback | ~3 s, health check with automatic rollback |
 | agent-operable topology and status | 11 MCP tools accepted in a real environment |
 
-Measurements and the local full-replacement run are recorded in
-`docs/implementation.md`.
+Measurements come from real-environment acceptance runs; see `README.md`
+("实测过的价值证据") for the summary.
 
 ## External dependency status
 
