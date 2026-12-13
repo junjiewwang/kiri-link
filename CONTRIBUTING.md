@@ -5,8 +5,8 @@
 - `desktop/` — macOS host connector (Go module, embedded dashboard, MCP).
 - `docker/` — VM connector (Go module, netstack, gateway, VM API).
 - `deploy/` — deployment scripts; `common.sh` holds shared helpers.
-- `docs/` — tracked topic notes: features, the fix registry, testing records
-  and change logs.
+- `docs/` — three tracked topic notes: `features.md`, `fix-registry.md` and
+  `testing.md`; local implementation records are gitignored.
 - Root `*.md` — product documentation, kept in sync with the code.
 
 ## Local checks
@@ -33,9 +33,10 @@ with `--cap-add NET_RAW`.
 - A feature updates `README.md`'s capability table and its check under
   "Local checks"; every bug fix adds a check that fails without the fix and
   gets one entry in the fix registry (newest first, with the check name).
-- `docs/` is tracked: keep topic notes for features, the fix registry and
-  testing, and never put credentials, email addresses, or user-home absolute
-  paths in them. CI scans both root `*.md` and `docs/*.md`.
+- Only `docs/features.md`, `docs/fix-registry.md` and `docs/testing.md` are
+  versioned; local implementation records are never committed. Never put
+  credentials, email addresses, or user-home absolute paths in the tracked
+  notes. CI scans both root `*.md` and `docs/*.md`.
 - Public docs (`README.md`, `ARCHITECTURE.md`, `LIMITATIONS.md`, …) are the
   source of truth and must not contain credentials, email addresses, or
   user-home absolute paths. CI scans root `*.md` for these.

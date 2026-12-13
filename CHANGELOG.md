@@ -7,6 +7,8 @@ see `CONTRIBUTING.md` for the release flow.
 
 - Added `deploy/bump-formula.sh` to sync the Homebrew formula to a release tag
   and documented the release SOP in `CONTRIBUTING.md`.
+- Keep only the three `docs/` topic notes under version control; local
+  implementation records stay untracked.
 
 ## 0.1.0
 

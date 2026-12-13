@@ -155,8 +155,9 @@ go test ./...        # 在 desktop/ 与 docker/ 两个模块下（根有 go.work
 bash deploy/deploy-kiri.sh --dry-run
 ```
 
-`docs/` 随仓库一起维护按主题整理的特性、修复、测试与变更记录。当前代码与配置
-以本 README 及 `ARCHITECTURE.md` 为准。贡献方式见 `CONTRIBUTING.md`。
+`docs/` 随仓库维护 `features.md`、`fix-registry.md`、`testing.md` 三份主题记录，
+本地实施记录不入库。当前代码与配置以本 README 及 `ARCHITECTURE.md` 为准。
+贡献方式见 `CONTRIBUTING.md`。
 
 ## 许可
 

@@ -26,3 +26,9 @@ desktop/kiri-link-*.zip
 desktop/kiri-link-*-sha256.txt
 desktop/options.conf
 docker/kiri-link-vm
+
+# Only the three topic notes are versioned; local implementation records stay local.
+docs/*
+!docs/features.md
+!docs/fix-registry.md
+!docs/testing.md
