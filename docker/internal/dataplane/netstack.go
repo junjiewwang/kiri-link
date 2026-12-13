@@ -252,12 +252,14 @@ func (n *Netstack) Stats() StatsView {
 }
 
 // Close stops the listeners and tears the stack down, ending its sessions.
+// listeners stays immutable after NewNetstack: Run ranges over it while a
+// test cleanup may call Close, so clearing it here would race with that read.
+// closed.Do already makes closing each listener a one-time action.
 func (n *Netstack) Close() {
 	n.closed.Do(func() {
 		for _, ln := range n.listeners {
 			_ = ln.Close()
 		}
-		n.listeners = nil
 		n.stack.Destroy()
 	})
 }
