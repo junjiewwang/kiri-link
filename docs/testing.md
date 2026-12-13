@@ -1,0 +1,59 @@
+# Testing
+
+仓库内记录（随代码提交）。公开的检查清单见 `CONTRIBUTING.md` 的 "Local checks"，
+CI 定义见 `.github/workflows/ci.yml`。写法参考 Kiri 的测试专题文档。
+
+## Local checks
+
+```bash
+(cd desktop && go vet ./... && go test -race -count=1 ./...)
+(cd docker && go vet ./... && go test -race -count=1 ./...)
+for f in desktop/dashboard/*.js; do node --check "$f"; done
+for f in deploy/*.sh; do bash -n "$f"; done
+```
+
+Raw-socket 路径需要 Linux；CI 在带 `--cap-add NET_RAW` 的环境跑，macOS 上整套
+VM 模块稳定。
+
+## CI jobs
+
+- `host`（macos-latest）：两模块 vet/test、darwin 与 windows 交叉构建。
+- `vm`（ubuntu-latest）：VM vet、确定性包测试、linux/arm64 交叉构建；
+  `internal/dataplane` 作为 `continue-on-error` 的可见步骤。
+- `frontend`：dashboard ES 模块语法。
+- `scripts`：deploy 脚本语法、根级 `*.md` 与 `docs/*.md` 秘密扫描。
+
+## 全量替换验收（2026-12-13）
+
+- 公式：`ruby -c`、`brew audit`、`brew style`、
+  `brew install --build-from-source junjiewwang/tap/kiri-link` 通过。
+- Kiri 侧：新镜像构建 14 秒；旧容器先停后删，新 `kiri-link-vm` 的 `/api/health`
+  返回 `dataplane=netstack, mode=service, status=ok, version=dev`。
+- Mac 侧：`sudo brew services start kiri-link` 后 `sh.brew.kiri-link` 以 root 运行；
+  日志显示 `utun0`、9 条内核路由、`/etc/resolver/docker` 指向 `192.168.252.2:53534`。
+- 联动：`/api/reconcile/status` 的 desired 为 9 条 route + 1 个 iptables 对，
+  `/api/dataplane/status` 的 destinations 一致；期望状态 `routes=9 pairs=1`。
+- 端到端：`172.18.0.5:8080` 返回 200（0.028s）、`172.19.0.2:4318` 可达；
+  MCP `get_status` 报告 `configured_routes=9`、`vm_route_prefixes=9`、
+  `vm_reachable=true`、`container_dns_listening=true`、`mac_missing_routes=0`。
+- IDE MCP 命令切到 `/opt/homebrew/bin/kiri-link mcp -port 2521` 后握手返回
+  `serverInfo {name: kiri-link, version: 0.1.0}`。
+
+## 遗留测试问题
+
+- Linux 网关 wire 套件是继承来的环境敏感用例，根因未定位（见 `fix-registry.md`）。
+- macOS `host` job 的 `-race` 曾报 netstack `Run`/`Close` 数据竞争
+  （CI run `49059042356`），已修，见 `fix-registry.md`；待推送后由 CI 复验。
+  网关 wire 用例在本机高负载/重复跑时仍会间歇失败（`an echo socket was left open
+  with its bridge`、`the second SYN was held too`），属既有时序问题，与本次修复无关。
+- `TestAnAnswerForAnAddressWhoseMACIsNotKnownIsDroppedNotGuessed` 也是既有 flaky：
+  以 `git worktree` 检出 `ad3db40` 做基线，基线 9 次失败 1 次，清理后的工作树
+  9 次失败 1 次，且清理未改动 `internal/dataplane`；见 `legacy-cleanup.md`。
+  CI run `49063290295` 的 macOS `host` job 首次也因它与
+  `TestIPv6AndFragmentsAreDropped` 失败，`gh run rerun --failed` 重跑后 4 job 全绿；
+  `host` job 未设 `continue-on-error`，所以这个 flaky 会让整次 CI 变红；
+  已用条件屏障修复，见 `flaky-test-hardening.md`。
+  `gh run view --json conclusion` 才是权威结论，`watch` 退出码曾不一致。
+- 源码构建的 VM 镜像未注入版本，`/api/health` 报 `version=dev`。
+- `brew services start` 有三条告警（`sudo` 非绝对路径、root:admin 归属、
+  root 服务登录启动提示），沿袭旧公式写法，功能已验证正常。

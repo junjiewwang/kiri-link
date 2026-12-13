@@ -272,6 +272,15 @@ func waitFor(t *testing.T, what string, seen func() bool) {
 	}
 }
 
+// waitStats waits until the stack has accounted for the packets it was sent.
+// A fixed silence window is no guarantee that Run's goroutine was scheduled.
+func (s *started) waitStats(t *testing.T, what string, want func(StatsView) bool) StatsView {
+	t.Helper()
+	var stats StatsView
+	waitFor(t, what, func() bool { stats = s.n.Stats(); return want(stats) })
+	return stats
+}
+
 func isICMP(pkt []byte) bool { return len(pkt) > 20 && pkt[9] == 1 }
 
 func TestTCPToAnAllowedDestinationIsConnectedAndCarriesBothWays(t *testing.T) {
@@ -350,7 +359,7 @@ func TestTCPToAnUnlistedDestinationIsDroppedWithoutDialing(t *testing.T) {
 	if calls := s.dial.dialed(); len(calls) != 0 {
 		t.Fatalf("dialed %q", calls)
 	}
-	if stats := s.n.Stats(); stats.Denied != 1 {
+	if stats := s.waitStats(t, "the unlisted SYN to be denied", func(v StatsView) bool { return v.Denied >= 1 }); stats.Denied != 1 {
 		t.Errorf("stats = %+v", stats)
 	}
 }
@@ -449,6 +458,7 @@ func TestUDPToAnUnlistedDestinationIsDroppedWithoutDialing(t *testing.T) {
 	s.in <- udpPacket(hostAddr, otherAddr, 40000, 53, []byte("query"))
 
 	s.expectNothing(t, 100*time.Millisecond)
+	s.waitStats(t, "the unlisted datagram to be denied", func(v StatsView) bool { return v.Denied >= 1 })
 	if calls := s.dial.dialed(); len(calls) != 0 {
 		t.Fatalf("dialed %q", calls)
 	}
@@ -530,6 +540,7 @@ func TestPingToAnUnlistedDestinationIsDroppedWithoutRelaying(t *testing.T) {
 	s.in <- echoRequestPacket(hostAddr, otherAddr, 0xb504, 0, "x", 0)
 
 	s.expectNothing(t, 100*time.Millisecond)
+	s.waitStats(t, "the unlisted ping to be dropped", func(v StatsView) bool { return v.In >= 1 })
 	if len(s.echo.requests()) != 0 {
 		t.Fatal("an echo request was sent for an unlisted destination")
 	}
@@ -559,7 +570,7 @@ func TestPingIsUnansweredWhenEchoCannotBeRelayed(t *testing.T) {
 	s.in <- echoRequestPacket(hostAddr, ctrAddr, 0xb504, 0, "x", 0)
 
 	s.expectNothing(t, 200*time.Millisecond)
-	if stats := s.n.Stats(); stats.Dropped != 1 || stats.EchoRelayed != 0 {
+	if stats := s.waitStats(t, "the unanswered ping to be dropped", func(v StatsView) bool { return v.Dropped >= 1 }); stats.Dropped != 1 || stats.EchoRelayed != 0 {
 		t.Errorf("stats = %+v", stats)
 	}
 }
@@ -572,7 +583,7 @@ func TestIPv6AndFragmentsAreDropped(t *testing.T) {
 	s.in <- append([]byte{0x60}, make([]byte, 10)...) // and too short to be IPv6
 
 	s.expectNothing(t, 100*time.Millisecond)
-	if stats := s.n.Stats(); stats.Dropped != 3 {
+	if stats := s.waitStats(t, "the malformed packets to be dropped", func(v StatsView) bool { return v.Dropped >= 3 }); stats.Dropped != 3 {
 		t.Errorf("stats = %+v", stats)
 	}
 }
@@ -583,6 +594,7 @@ func TestDestinationsChangedWhileRunningTakeEffect(t *testing.T) {
 	s.n.Destinations().SetDestinations(nil)
 	s.in <- tcpPacket(hostAddr, ctrAddr, 40000, 80, 100, 0, flagSYN, nil)
 	s.expectNothing(t, 100*time.Millisecond)
+	s.waitStats(t, "the first SYN to be handled before destinations change", func(v StatsView) bool { return v.In >= 1 })
 
 	s.n.Destinations().SetDestinations([]string{"10.96.0.0/16"})
 	s.in <- tcpPacket(hostAddr, otherAddr, 40001, 80, 100, 0, flagSYN, nil)

@@ -1,0 +1,32 @@
+# Features
+
+仓库内记录（随代码提交）。公开发布的特性清单以 `README.md` 的能力表为准。
+写法参考 Kiri 的 `docs/features.md`：只记当前支持什么，不记历史方案。
+
+## Platform
+
+- macOS 宿主机 + Kiri VM（`docker context kiri`）；Kiri 必须合入 PR 1329 提供
+  `host.docker.internal` 的 UDP 代发。
+- 宿主机侧是 root launchd 服务（`sh.brew.kiri-link`），VM 侧是 `--network host`
+  的 `kiri-link-vm` 容器；无需 `NET_ADMIN`、`/dev/net/tun`。
+- 仅 IPv4；dashboard / VM API / MCP 只连回环，无鉴权。
+
+## What works
+
+- **容器 IP 访问**：宿主机按容器 IP 访问任意 TCP/UDP 端口，VM 侧 netstack
+  终结 TCP/UDP/ICMP 会话并从连接器进程本地拨号。
+- **容器名解析**：`container-dns docker` + 端口 53534，`/etc/resolver/docker`
+  指向隧道本机地址；`<容器名>.docker` 与 `<service>.<project>.docker`。
+- **跨网段互通**：`iptables A+B` 网段对 → 每个网桥的用户态网关，状态
+  `untested/dropped/forwarded/rejected` 与 `-gateway-reprobe` 复测。
+- **期望状态控制面**：`kiri-link.conf` 的 `route`/`iptables`/`container-dns`
+  行 → `{routes, iptables_pairs}` → VM 收敛，30 秒重推。
+- **Dashboard**：路由校验、容器清单、子网拓扑、网关状态（`:2521`，仅回环）。
+- **MCP**：`kiri-link mcp -port 2521` 暴露 11 个 stdio 工具，供 IDE/Agent
+  查询与写入；写入路径与 dashboard 共用同一套校验。
+- **部署**：`deploy/deploy-kiri.sh` 一条命令构建并替换 VM 容器，健康检查失败自动回滚；
+  `deploy/deploy-desktop.sh` 编译并重启宿主机服务。
+
+## Not covered
+
+IPv6、IP 分片、原生 Linux Docker、Kiri compose 场景，见 `LIMITATIONS.md`。

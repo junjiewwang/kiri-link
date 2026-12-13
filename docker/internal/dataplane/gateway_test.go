@@ -156,17 +156,21 @@ func newLab(t *testing.T, tune func(*GatewayConfig)) *lab {
 		t.Fatal(err)
 	}
 	// The gateway owns the bridges' echo sockets: they are closed with them.
-	// Cleanups run last-registered first: this one sees the closed gateway.
+	// Cleanups run last-registered first: this one sees the closed gateway, but
+	// the bridge readers close their sockets asynchronously.
 	t.Cleanup(func() {
-		l.mu.Lock()
-		defer l.mu.Unlock()
-		for _, echo := range l.echos {
-			select {
-			case <-echo.closed:
-			default:
-				t.Errorf("an echo socket was left open with its bridge")
+		waitFor(t, "the gateway's echo sockets to be closed", func() bool {
+			l.mu.Lock()
+			defer l.mu.Unlock()
+			for _, echo := range l.echos {
+				select {
+				case <-echo.closed:
+				default:
+					return false
+				}
 			}
-		}
+			return true
+		})
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(func() { cancel(); l.g.Close() })
@@ -274,6 +278,15 @@ func (l *lab) written(w *fakeWire, what string, match func([]byte) bool) []byte 
 	}
 }
 
+// waitStats waits until the gateway's counters satisfy want: reading them
+// right after a silence window can race with the wire goroutine.
+func (l *lab) waitStats(t *testing.T, what string, want func(GatewayStatsView) bool) GatewayStatsView {
+	t.Helper()
+	var stats GatewayStatsView
+	waitFor(t, what, func() bool { stats = l.view().Stats; return want(stats) })
+	return stats
+}
+
 // nothingWritten fails on any frame the gateway writes on the wire within d.
 func (l *lab) nothingWritten(w *fakeWire, d time.Duration) {
 	l.t.Helper()
@@ -322,7 +335,9 @@ func (l *lab) connect(w *fakeWire, sport uint16) {
 }
 
 func TestTheGatewayAnswersASynOfAPairOnceTheKernelIsSeenToDropIt(t *testing.T) {
-	l := newLab(t, nil)
+	// No automatic reprobe: the second SYN is about a pair already known to be
+	// dropped, not about testing it again.
+	l := newLab(t, func(cfg *GatewayConfig) { cfg.Reprobe = time.Hour })
 	if err := l.pair(); err != nil {
 		t.Fatal(err)
 	}
@@ -344,13 +359,14 @@ func TestTheGatewayAnswersASynOfAPairOnceTheKernelIsSeenToDropIt(t *testing.T) {
 	}
 	synAck := parseTCP(t, ipOf(l.written(w, "SYN-ACK", synAckTo(40000))))
 	container.Close()
+	waitFor(t, "the pair to be decided as dropped", func() bool { return l.pairView(netA, netB).State == "dropped" })
 	if synAck.src != bAddr || synAck.sport != 80 || synAck.dst != aAddr || synAck.dport != 40000 || synAck.ack != 101 {
 		t.Errorf("SYN-ACK = %+v", synAck)
 	}
 	if view := l.pairView(netA, netB); view.State != "dropped" || view.Since == "" || view.Testing || !strings.Contains(view.Evidence, "held SYN") {
 		t.Errorf("pair = %+v, want dropped on the held SYN's evidence", view)
 	}
-	if stats := l.view().Stats; stats.Held != 1 || stats.ToStack != 1 || stats.Frames != 1 {
+	if stats := l.waitStats(t, "the held SYN to be accounted for", func(v GatewayStatsView) bool { return v.Held >= 1 && v.ToStack >= 1 && v.Frames >= 1 }); stats.Held != 1 || stats.ToStack != 1 || stats.Frames != 1 {
 		t.Errorf("stats = %+v, want one frame, one SYN held and one packet to the stack", stats)
 	}
 	if view := l.pairView(netB, netA); view.State != "untested" {
@@ -364,7 +380,7 @@ func TestTheGatewayAnswersASynOfAPairOnceTheKernelIsSeenToDropIt(t *testing.T) {
 	}
 	container.Close()
 	l.written(w, "SYN-ACK", synAckTo(40001))
-	if stats := l.view().Stats; stats.Held != 1 {
+	if stats := l.waitStats(t, "the second SYN to be read", func(v GatewayStatsView) bool { return v.Frames >= 2 }); stats.Held != 1 {
 		t.Errorf("the second SYN was held too: %+v", stats)
 	}
 }
@@ -388,7 +404,7 @@ func TestAFrameIsAnsweredToTheMACTheContainerWroteFrom(t *testing.T) {
 		t.Errorf("the frame comes from % x, want the bridge's % x", got, macA)
 	}
 	validChecksums(t, ipOf(frame))
-	if stats := l.view().Stats; stats.NoMAC != 0 {
+	if stats := l.waitStats(t, "the answered frame to be read", func(v GatewayStatsView) bool { return v.Frames >= 2 }); stats.NoMAC != 0 {
 		t.Errorf("stats = %+v", stats)
 	}
 }
@@ -404,11 +420,11 @@ func TestTheGatewayStaysOutWhereTheContainerWentOnWithTheHeldConnection(t *testi
 	// Only the kernel's own forwarding could have let a's connection go on.
 	l.fromContainer(w, macOfA, tcpPacket(aAddr, bAddr, 40000, 80, 101, 500, flagACK, nil))
 	l.nothingWritten(w, 150*time.Millisecond)
+	if stats := l.waitStats(t, "the SYN and its ACK to be read", func(v GatewayStatsView) bool { return v.Frames >= 2 }); stats.ToStack != 0 {
+		t.Errorf("stats = %+v: the held SYN went to the stack", stats)
+	}
 	if view := l.pairView(netA, netB); view.State != "forwarded" || !strings.Contains(view.Evidence, "held connection") || view.Testing {
 		t.Errorf("pair = %+v, want forwarded on the container's ACK", view)
-	}
-	if stats := l.view().Stats; stats.ToStack != 0 {
-		t.Errorf("stats = %+v: the held SYN went to the stack", stats)
 	}
 	// Nothing of the pair is answered while that stands.
 	l.fromContainer(w, macOfA, udpPacket(aAddr, bAddr, 40000, 53, []byte("query")))
@@ -438,7 +454,7 @@ func TestASYNsRetransmissionDuringATestIsDropped(t *testing.T) {
 	l.written(w, "the SYN-ACK", synAckTo(40000))
 	(<-l.dialer(gwA).tcp).Close()
 	time.Sleep(30 * time.Millisecond)
-	if stats := l.view().Stats; stats.Held != 1 {
+	if stats := l.waitStats(t, "the three SYNs to be read", func(v GatewayStatsView) bool { return v.Frames >= 3 }); stats.Held != 1 {
 		t.Errorf("stats = %+v, want the one test", stats)
 	}
 	if calls := l.dialer(gwA).dialed(); len(calls) != 1 {
@@ -511,7 +527,7 @@ func TestAnICMPErrorTheKernelSentAContainerSaysThePairIsRejected(t *testing.T) {
 	l.theKernel(w, macOfA, testICMP(gwA, aAddr, icmpMessage(3, 13, 0, 0, tcpPacket(aAddr, aAddr, 1, 2, 100, 0, flagSYN, nil)[:20])))
 	l.fromContainer(w, macOfA, tcpPacket(aAddr, bAddr, 40001, 80, 200, 0, flagACK, nil))
 	l.nothingWritten(w, 100*time.Millisecond)
-	if stats := l.view().Stats; stats.ToStack != 0 {
+	if stats := l.waitStats(t, "the frames after rejection to be read", func(v GatewayStatsView) bool { return v.Frames >= 3 }); stats.ToStack != 0 {
 		t.Errorf("stats = %+v: a rejected pair was answered", stats)
 	}
 }
@@ -533,7 +549,7 @@ func TestAPairIsTestedAgainOnceTheReprobeIsOver(t *testing.T) {
 	l.fromContainer(w, macOfA, tcpPacket(aAddr, bAddr, 40001, 80, 200, 0, flagSYN, nil))
 	(<-l.dialer(gwA).tcp).Close()
 	l.written(w, "SYN-ACK", synAckTo(40001))
-	if stats := l.view().Stats; stats.Held != 2 {
+	if stats := l.waitStats(t, "the second SYN to be held", func(v GatewayStatsView) bool { return v.Held >= 2 }); stats.Held != 2 {
 		t.Errorf("stats = %+v, want two SYNs held", stats)
 	}
 	if view := l.pairView(netA, netB); view.State != "dropped" {
@@ -558,7 +574,7 @@ func TestRetestAsksForATestOnTheNextSyn(t *testing.T) {
 	l.fromContainer(w, macOfA, tcpPacket(aAddr, bAddr, 40001, 80, 200, 0, flagSYN, nil))
 	(<-l.dialer(gwA).tcp).Close()
 	l.written(w, "SYN-ACK", synAckTo(40001))
-	if stats := l.view().Stats; stats.Held != 2 {
+	if stats := l.waitStats(t, "the SYN after the retest to be held", func(v GatewayStatsView) bool { return v.Held >= 2 }); stats.Held != 2 {
 		t.Errorf("stats = %+v, want the SYN after the retest held", stats)
 	}
 }
@@ -662,7 +678,7 @@ func TestWhatTheGatewayLeavesAlone(t *testing.T) {
 	if calls := l.dialedFrom(gwA); len(calls) != 0 {
 		t.Errorf("dialed %q", calls)
 	}
-	if stats := l.view().Stats; stats.ToStack != 0 || stats.Held != 0 || stats.Frames != 12 {
+	if stats := l.waitStats(t, "the twelve ignored frames to be read", func(v GatewayStatsView) bool { return v.Frames >= 12 }); stats.ToStack != 0 || stats.Held != 0 || stats.Frames != 12 {
 		t.Errorf("stats = %+v", stats)
 	}
 	for _, view := range l.view().Pairs {
@@ -689,7 +705,7 @@ func TestAnAnswerForAnAddressWhoseMACIsNotKnownIsDroppedNotGuessed(t *testing.T)
 		t.Fatal(err)
 	}
 	l.nothingWritten(w, 100*time.Millisecond)
-	if stats := l.view().Stats; stats.NoMAC != 1 {
+	if stats := l.waitStats(t, "a reply without a MAC to be dropped", func(v GatewayStatsView) bool { return v.NoMAC >= 1 }); stats.NoMAC != 1 {
 		t.Errorf("stats = %+v, want one reply without a MAC", stats)
 	}
 }
