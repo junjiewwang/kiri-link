@@ -25,6 +25,7 @@
 - **MCP**：`kiri-link mcp -port 2521` 暴露 11 个 stdio 工具，供 IDE/Agent
   查询与写入；写入路径与 dashboard 共用同一套校验。
 - **部署**：`deploy/deploy-kiri.sh` 一条命令构建并替换 VM 容器，健康检查失败自动回滚；
+  `--image=REF` 改为拉取已发布的镜像（GHCR `v0.1.0` 等）再沿用容器配置替换；
   `deploy/deploy-desktop.sh` 编译并重启宿主机服务。
 
 ## Not covered

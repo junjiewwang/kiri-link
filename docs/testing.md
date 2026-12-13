@@ -15,6 +15,14 @@ for f in deploy/*.sh; do bash -n "$f"; done
 Raw-socket 路径需要 Linux；CI 在带 `--cap-add NET_RAW` 的环境跑，macOS 上整套
 VM 模块稳定。
 
+远端镜像部署的检查（无需本地构建）：
+
+```bash
+bash deploy/deploy-kiri.sh --image=ghcr.io/junjiewwang/kiri-link-vm:v0.1.0 --dry-run
+bash deploy/deploy-kiri.sh --image=ghcr.io/junjiewwang/kiri-link-vm:v0.1.0
+bash deploy/deploy-kiri.sh --status
+```
+
 ## CI jobs
 
 - `host`（macos-latest）：两模块 vet/test、darwin 与 windows 交叉构建。
@@ -38,6 +46,15 @@ VM 模块稳定。
   `vm_reachable=true`、`container_dns_listening=true`、`mac_missing_routes=0`。
 - IDE MCP 命令切到 `/opt/homebrew/bin/kiri-link mcp -port 2521` 后握手返回
   `serverInfo {name: kiri-link, version: 0.1.0}`。
+
+## 远端镜像部署验收（2026-12-13）
+
+- `--dry-run` 打印 `pull -q`、本地 `tag`、`run -d` 三步，且不执行。
+- 实际部署 GHCR `v0.1.0`：镜像 `6145c13607fc`，回滚点 `c3d0cb88a098`；
+  `/api/health` 报 `version=v0.1.0`（镜像构建时 `VERSION=${{ github.ref_name }}`
+  带 `v`，与 GoReleaser 归档的 `0.1.0` 不同）。
+- 约 30 秒重推后 desired 为 9 routes + 1 pair、无 last_error，destinations 9 个；
+  `172.18.0.5:8080` 返回 200（0.0063s）、`172.19.0.2:4318` 可达。
 
 ## 遗留测试问题
 

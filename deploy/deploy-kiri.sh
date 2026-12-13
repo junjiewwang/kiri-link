@@ -21,6 +21,7 @@
 #
 # 选项:
 #   --skip-build        跳过构建，用已有的镜像
+#   --image=REF         拉取已发布的镜像并部署（不再从源码构建）
 #   --rollback          回滚到上一次部署前的镜像
 #   --reprobe=DURATION  复测间隔，传给连接器的 -gateway-reprobe（默认 60s）
 #   --context=NAME      docker context（默认: kiri）
@@ -32,6 +33,7 @@
 # 示例:
 #   bash deploy/deploy-kiri.sh                  # 构建 + 替换
 #   bash deploy/deploy-kiri.sh --skip-build     # 只替换
+#   bash deploy/deploy-kiri.sh --image=ghcr.io/junjiewwang/kiri-link-vm:v0.1.0
 #   bash deploy/deploy-kiri.sh --reprobe=15s    # 换一个复测间隔
 #   bash deploy/deploy-kiri.sh --rollback       # 回滚
 #   bash deploy/deploy-kiri.sh --status
@@ -46,6 +48,7 @@ IMAGE="kiri-link-vm:netstack"
 ROLLBACK_TAG="kiri-link-vm:netstack-rollback"
 REPROBE=""
 SKIP_BUILD=false
+PULL_IMAGE=""
 DRY_RUN=false
 ACTION="deploy"
 
@@ -79,6 +82,7 @@ parse_args() {
     for arg in "$@"; do
         case "$arg" in
             --skip-build)   SKIP_BUILD=true ;;
+            --image=*)      PULL_IMAGE="${arg#*=}" ;;
             --rollback)     ACTION="rollback" ;;
             --reprobe=*)    REPROBE="${arg#*=}" ;;
             --context=*)    CONTEXT="${arg#*=}" ;;
@@ -89,6 +93,9 @@ parse_args() {
             *)              log_error "未知参数: $arg"; show_help; exit 1 ;;
         esac
     done
+    if [ -n "$PULL_IMAGE" ] && [ "$SKIP_BUILD" = true ]; then
+        log_error "--image 与 --skip-build 不能一起用"; exit 1
+    fi
     if [ -n "$REPROBE" ]; then
         case "$REPROBE" in
             *s|*m|*h) ;;
@@ -160,6 +167,15 @@ tag_rollback() {
 }
 
 do_build() {
+    if [ -n "$PULL_IMAGE" ]; then
+        log_step "拉取镜像 ${PULL_IMAGE}（失败时停在这里，不动正在运行的容器）"
+        d pull -q "$PULL_IMAGE"
+        d tag "$PULL_IMAGE" "$IMAGE"
+        if [ "$DRY_RUN" != true ]; then
+            log_info "已标记为 ${IMAGE} ($(q image inspect "$IMAGE" --format '{{.Id}}' | cut -c8-19))"
+        fi
+        return
+    fi
     if [ "$SKIP_BUILD" = true ]; then
         if ! image_exists "$IMAGE"; then
             log_error "--skip-build，但 ${IMAGE} 不存在；先不带这个参数跑一次"

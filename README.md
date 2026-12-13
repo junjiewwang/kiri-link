@@ -102,8 +102,10 @@ Kiri 构建无法把隧道数据转发到 Mac 回环，隧道就起不来。PR �
 可用，依赖细节见 `KIRI_COMPATIBILITY.md`。
 
 ```bash
-# 1) 部署 VM 端连接器（构建约 2 秒，健康检查失败自动回滚）
-bash deploy/deploy-kiri.sh
+# 1) 部署 VM 端连接器（健康检查失败自动回滚）
+bash deploy/deploy-kiri.sh                 # 从源码本地构建
+# 或直接用已发布的镜像，无需本地构建：
+bash deploy/deploy-kiri.sh --image=ghcr.io/junjiewwang/kiri-link-vm:v0.1.0
 
 # 2) 安装宿主机端（自有 tap）
 brew tap junjiewwang/tap

@@ -9,6 +9,8 @@ see `CONTRIBUTING.md` for the release flow.
   and documented the release SOP in `CONTRIBUTING.md`.
 - Keep only the three `docs/` topic notes under version control; local
   implementation records stay untracked.
+- `deploy/deploy-kiri.sh --image=REF` deploys a published VM image without a
+  local build, reusing the container config and rollback tag.
 
 ## 0.1.0
 
