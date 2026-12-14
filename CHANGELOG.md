@@ -11,6 +11,8 @@ see `CONTRIBUTING.md` for the release flow.
   implementation records stay untracked.
 - `deploy/deploy-kiri.sh --image=REF` deploys a published VM image without a
   local build, reusing the container config and rollback tag.
+- Topology edges no longer carry text labels: state is read from colour and
+  line style, with the short labels kept in the legend, tooltips and `sr-only`.
 
 ## 0.1.0
 

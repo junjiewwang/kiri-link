@@ -111,10 +111,10 @@ function topology(rules, options = []) {
   }
   const legend = `<div class="topo-legend">` +
     `<span><i class="lg bi"></i>+ 双向互通（两条贝塞尔曲线）</span>` +
-    `<span><i class="lg off"></i>− 断开互通（虚线）</span>` +
+    `<span><i class="lg off"></i>− 断开互通（点线）</span>` +
     Object.entries(SHORT_STATE).map(([k, v]) =>
-      `<span title="${esc(v)}"><i class="lg dot state-${esc(k)}"></i></span>`).join('') +
-    `<span>状态色点见边标签；hover 看详情，点击边复测</span></div>`;
+      `<span><i class="lg dot state-${esc(k)}"></i>${esc(v)}</span>`).join('') +
+    `<span>边颜色表示检验状态；hover 看详情，点击彩色边复测</span></div>`;
   const rail = `<aside class="topo-rail" aria-hidden="true">` +
     `<div class="topo-rail-kicker">SUBNETS / ${esc(String(data.nodes.length).padStart(2, '0'))}</div>` +
     `<ol class="topo-rail-list">` + data.nodes.map(n =>

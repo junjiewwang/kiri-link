@@ -33,7 +33,7 @@ function elementsOf(data) {
 }
 
 function styleOf() {
-  const surface = cssVar('--surface'), surface2 = cssVar('--surface-2');
+  const surface2 = cssVar('--surface-2');
   const dim = cssVar('--text-dim');
   const signal = cssVar('--signal'), caution = cssVar('--caution');
   const fault = cssVar('--fault'), faint = cssVar('--text-faint');
@@ -60,24 +60,20 @@ function styleOf() {
         'control-point-weights': [0.5], 'control-point-distances': [-34],
         'target-arrow-shape': 'triangle', 'target-arrow-color': faint,
         'arrow-scale': 0.9, 'line-color': faint, 'line-style': 'solid',
-        'label': 'data(label)', 'color': dim, 'font-size': 9,
-        'font-family': 'IBM Plex Mono, monospace',
-        'text-rotation': 'autorotate', 'text-margin-y': -9,
-        'text-background-color': surface, 'text-background-opacity': 0.9,
-        'text-background-padding': '3px',
       },
     },
+    { selector: 'edge.state-dropped', style: { 'line-color': signal, 'target-arrow-color': signal } },
+    { selector: 'edge.state-forwarded', style: { 'line-color': caution, 'target-arrow-color': caution } },
+    { selector: 'edge.state-rejected', style: { 'line-color': fault, 'target-arrow-color': fault } },
+    { selector: 'edge.state-untested', style: { 'line-color': faint, 'target-arrow-color': faint, 'line-style': 'dashed' } },
     {
       selector: 'edge.off',
       style: {
         'curve-style': 'straight', 'target-arrow-shape': 'none',
-        'line-color': faint, 'line-style': 'dashed', 'width': 1.5, 'color': faint,
+        'line-color': faint, 'line-style': 'dotted', 'width': 1.5,
       },
     },
-    { selector: 'edge.state-dropped', style: { 'color': signal, 'line-color': signal, 'target-arrow-color': signal } },
-    { selector: 'edge.state-forwarded', style: { 'color': caution, 'line-color': caution, 'target-arrow-color': caution } },
-    { selector: 'edge.state-rejected', style: { 'color': fault, 'line-color': fault, 'target-arrow-color': fault } },
-    { selector: 'edge.state-untested', style: { 'color': faint, 'line-color': faint, 'target-arrow-color': faint, 'line-style': 'dashed' } },
+    { selector: 'edge[?reprobe].is-hovered', style: { 'width': 3 } },
   ];
 }
 
@@ -172,8 +168,13 @@ function bind(c) {
   c.on('mouseover', 'node,edge', e => {
     showTooltip(e.target);
     setActive(e.target.isNode() ? e.target.id() : null);
+    if (e.target.isEdge() && e.target.data('reprobe')) e.target.addClass('is-hovered');
   });
-  c.on('mouseout', 'node,edge', () => { hideTooltip(); setActive(null); });
+  c.on('mouseout', 'node,edge', e => {
+    hideTooltip();
+    setActive(null);
+    e.target.removeClass('is-hovered');
+  });
   c.on('tap', 'edge[?reprobe]', e => onReprobe(e.target.data('from'), e.target.data('to')));
   c.on('position', 'node', onReflow);
 }

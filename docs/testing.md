@@ -47,6 +47,17 @@ bash deploy/deploy-kiri.sh --status
 - IDE MCP 命令切到 `/opt/homebrew/bin/kiri-link mcp -port 2521` 后握手返回
   `serverInfo {name: kiri-link, version: 0.1.0}`。
 
+## 拓扑图无文字边标签的验收（2026-12-13）
+
+- 改动只在 `desktop/dashboard/topology.js` 的 `styleOf()` 与 `views.js` 的图例；
+  `node --check`、CI `frontend` job 通过，`data(label)` / `aria-label` / `sr-only` /
+  tooltip 的 `detail` 未改。
+- 本机预览用静态服务把 `/static/` 指向 `desktop/dashboard/`、把 `/api/*` 反代到
+  `:2521`，避免为了看新前端去重启 root 服务。预览确认：图例常驻
+  `已应答 / 内核转发 / 内核拒绝 / 未检验` 与「边颜色表示检验状态」说明；
+  `.sr-only` 仍含每条边的状态文字；Cytoscape 主绘制层有像素、控制台无 warn/error；
+  `edge.off` 的 `dotted` 需排在 `state-untested` 之后才不被 `dashed` 覆盖。
+
 ## 远端镜像部署验收（2026-12-13）
 
 - `--dry-run` 打印 `pull -q`、本地 `tag`、`run -d` 三步，且不执行。

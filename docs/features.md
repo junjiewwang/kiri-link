@@ -22,6 +22,7 @@
 - **期望状态控制面**：`kiri-link.conf` 的 `route`/`iptables`/`container-dns`
   行 → `{routes, iptables_pairs}` → VM 收敛，30 秒重推。
 - **Dashboard**：路由校验、容器清单、子网拓扑、网关状态（`:2521`，仅回环）。
+  拓扑边用颜色/线型/箭头表示检验状态，图例常驻状态短标签；hover 看依据、点击边复测。
 - **MCP**：`kiri-link mcp -port 2521` 暴露 11 个 stdio 工具，供 IDE/Agent
   查询与写入；写入路径与 dashboard 共用同一套校验。
 - **部署**：`deploy/deploy-kiri.sh` 一条命令构建并替换 VM 容器，健康检查失败自动回滚；

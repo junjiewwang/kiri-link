@@ -376,7 +376,7 @@ table.roster td { word-break: normal; overflow-wrap: anywhere; }
 .topo-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .lg { width: 18px; border-top: 2px solid var(--text-faint); }
 .lg.bi { border-color: var(--signal); }
-.lg.off { border-top-style: dashed; }
+.lg.off { border-top-style: dotted; }
 .lg.dot { width: 7px; height: 7px; border: 0; border-radius: 50%; background: var(--text-faint); }
 .lg.state-dropped { background: var(--signal); }
 .lg.state-forwarded { background: var(--caution); }
