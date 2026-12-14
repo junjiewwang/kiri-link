@@ -6,7 +6,7 @@ import {
   statusLabels, containerResolvable,   containerHostNetwork, containerOutsideOfRouting,
   consistency, subnetOptions, SHORT_STATE,
 } from './model.js';
-import { input, panel, rosterEmpty, configRows, selectField, flags } from './primitives.js';
+import { input, panel, rosterEmpty, configRows, selectField } from './primitives.js';
 
 function ipToNum(ip) {
   const m = (ip || '').match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)/);
@@ -165,26 +165,21 @@ export function renderConfig() {
       `<button class="btn" data-act="add-discovered" data-network="${esc(n.network)}">加入路由</button>`) + `</div>`).join('');
   const discoverNotice = ui.discover
     ? (discovered || `<div class="hint">${esc(ui.discover.message || '没有发现新的子网')}</div>`) : '';
-  const routes = configRows(cfg.routes || [], ['Network (CIDR)', 'Expose', '系统路由', 'VM 生效', '操作'],
+  const routes = configRows(cfg.routes || [], ['Network (CIDR)', 'Expose', '系统路由', 'VM 生效', '速率', '操作'],
     r => {
       const sys = cons.sys.get(String(r.network).trim()) || 'missing';
       const live = cons.prefixes.includes(String(r.network).trim());
       return `<tr><td>${esc(r.network)}</td><td>${r.expose ? badge('ok', 'expose') : dash('')}</td>` +
         `<td>${badge(sys, statusLabels[sys] || sys)}</td>` +
         `<td>${live ? badge('ok', '已生效') : badge('warn', '待收敛')}</td>` +
+        `<td data-live="traffic.${esc(canonicalCIDR(r.network))}">—</td>` +
         `<td><button class="btn danger" data-act="del-route" data-network="${esc(r.network)}">删除</button></td></tr>`;
     }) || emptyState('暂无路由配置');
-  const networks = (ui.dataplane?.traffic || []).map(t => t.network);
-  const rateBody = networks.length
-    ? `<div class="pair-kicker">HOST ⇄ SUBNETS / 每秒</div>` +
-      flags(networks.map(n => [n, `traffic.${n}`])) +
-      `<div class="hint" style="margin-top:8px">宿主机 ↔ 该网段 · 15 秒平均 · 自动单位 · 不含子网间/内核转发流量</div>`
-    : `<div class="hint">VM 未提供按网段计数（旧版镜像），速率不可用</div>`;
   const routesBody = `<div class="consistency"><div class="row">` +
     `<span class="hint" data-live="route.summary">${esc(`配置 ${cons.conf.length} · VM 生效 ${cons.prefixes.length} · 系统路由 ${cons.sysOk}/${cons.conf.length} 正常`)}</span></div></div>` +
-    rateBody +
     `<div class="row" style="margin:12px 0"><button class="btn" data-act="discover">自动发现 Docker 子网</button></div>` +
     (discoverNotice ? `<div class="notice">${discoverNotice}</div>` : '') + routes +
+    `<div class="hint" style="margin-top:8px">速率 = 宿主机 ↔ 该网段 · 15 秒平均 · 自动单位 · 不含子网间/内核转发流量</div>` +
     `<div class="row" style="margin-top:12px">` + input('cfgRoute', '', '172.17.0.0/16') +
     `<label class="hint"><input type="checkbox" data-field="cfgRouteExpose"${ui.forms.cfgRouteExpose ? ' checked' : ''}> expose</label>` +
     `<button class="btn primary" data-act="add-route">添加</button></div>`;
