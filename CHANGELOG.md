@@ -15,8 +15,9 @@ see `CONTRIBUTING.md` for the release flow.
   line style, with the short labels kept in the legend, tooltips and `sr-only`.
 - Added per-network byte rates: the VM counts bytes by allowed prefix and
   exposes them in `/api/dataplane/status`; the dashboard shows a 15-second
-  average with automatic B/kB/MB/GB units in the subnet rail, and the global
-  signal band now uses byte rates too.
+  average with automatic B/kB/MB/GB units in Route Management (host ↔ each
+  allowed network, not inter-subnet traffic), and the global signal band now
+  uses byte rates too.
 
 ## 0.1.0
 

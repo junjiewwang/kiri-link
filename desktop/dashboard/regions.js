@@ -24,6 +24,7 @@ export function shape() {
     dp: dp.dataplane,
     off: dp.echo_relay_off || '',
     prefixes: sorted(dp.destinations, String),
+    trafficNets: sorted(dp.traffic, t => t.network),
     gateway: [gw.running,
       sorted(gw.pairs, p => `${p.from}|${p.to}|${p.state}|${p.since}|${p.testing}|${p.evidence}`),
       sorted(gw.bridges, b => `${b.name}|${b.address}|${(b.destinations || []).join(',')}`),

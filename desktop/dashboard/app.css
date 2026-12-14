@@ -336,7 +336,7 @@ table.roster td { word-break: normal; overflow-wrap: anywhere; }
 /* 子网互通拓扑：Cytoscape.js 画布 + 固定宽高的右侧索引栏 + body 上的浮层 tooltip */
 .topo-host { container-type: inline-size; }
 .topo {
-  display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 10px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 168px; gap: 10px;
   margin: 10px 0 12px; padding: 10px; background: var(--surface-2);
   border: 1px solid var(--line-soft); border-radius: var(--radius-sm);
 }
@@ -354,7 +354,6 @@ table.roster td { word-break: normal; overflow-wrap: anywhere; }
 .rail-dot.is-effective { background: var(--signal); border-color: var(--signal); }
 .rail-index { font-size: 9px; color: var(--text-faint); }
 .rail-cidr { overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.rail-rate { flex: 0 0 auto; margin-left: auto; font-size: 9px; white-space: nowrap; color: var(--text-dim); font-variant-numeric: tabular-nums; }
 /* A narrow panel (drawer open, or a narrow window) stacks the rail below the
    graph. Its own width decides this, not the viewport: the config view is a
    two-column grid on wide screens and one column on narrow ones. */
