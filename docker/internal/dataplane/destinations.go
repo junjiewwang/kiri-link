@@ -25,10 +25,23 @@ func NewDestinations(cidrs []string) (*Destinations, error) {
 	return d, nil
 }
 
+// PrefixOf is the allowed prefix covering the address, without allocating a
+// snapshot: the packet path uses it once per packet.
+func (d *Destinations) PrefixOf(addr netip.Addr) (netip.Prefix, bool) {
+	addr = addr.Unmap()
+	prefixes := d.prefixes.Load().([]netip.Prefix)
+	for _, p := range prefixes {
+		if p.Contains(addr) {
+			return p, true
+		}
+	}
+	return netip.Prefix{}, false
+}
+
 // Reachable says whether an allowed prefix covers the address.
 func (d *Destinations) Reachable(dst netip.Addr) bool {
-	dst = dst.Unmap()
-	return slices.ContainsFunc(d.prefixes.Load().([]netip.Prefix), func(p netip.Prefix) bool { return p.Contains(dst) })
+	_, ok := d.PrefixOf(dst)
+	return ok
 }
 
 // Prefixes are the ones allowed now.

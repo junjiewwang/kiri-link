@@ -77,7 +77,8 @@ type Netstack struct {
 	ctx        context.Context
 	closed     sync.Once // Close: the listeners, then the stack, once
 
-	stats Stats
+	stats   Stats
+	traffic Traffic
 }
 
 const (
@@ -251,6 +252,11 @@ func (n *Netstack) Stats() StatsView {
 	return n.stats.View()
 }
 
+// Traffic reports cumulative bytes by the allowed network they belong to.
+func (n *Netstack) Traffic() []TrafficView {
+	return n.traffic.View(n.dest.Prefixes())
+}
+
 // Close stops the listeners and tears the stack down, ending its sessions.
 // listeners stays immutable after NewNetstack: Run ranges over it while a
 // test cleanup may call Close, so clearing it here would race with that read.
@@ -286,6 +292,7 @@ func (n *Netstack) Run(ctx context.Context, in <-chan []byte, out chan<- []byte)
 			return ctx.Err()
 		case pkt := <-in:
 			n.stats.In.Add(1)
+			n.stats.InBytes.Add(uint64(len(pkt)))
 			n.handle(ctx, pkt, out)
 		}
 	}
@@ -309,6 +316,9 @@ func (n *Netstack) handle(ctx context.Context, pkt []byte, out chan<- []byte) {
 	if dst != n.cfg.Local && !n.dest.Reachable(dst) {
 		n.stats.Denied.Add(1)
 		return
+	}
+	if prefix, ok := n.dest.PrefixOf(dst); ok {
+		n.traffic.note(prefix, false, uint64(len(pkt)))
 	}
 	if pkt[9] == syscall.IPPROTO_ICMP && dst != n.cfg.Local {
 		// The stack would answer a ping to any spoofed address itself: relay
@@ -352,6 +362,12 @@ func (n *Netstack) drain(ctx context.Context, out chan<- []byte) {
 			return
 		case out <- b:
 			n.stats.Out.Add(1)
+			n.stats.OutBytes.Add(uint64(len(b)))
+			if len(b) >= ipv4Header && b[0]>>4 == 4 {
+				if prefix, ok := n.dest.PrefixOf(srcOf(b)); ok {
+					n.traffic.note(prefix, true, uint64(len(b)))
+				}
+			}
 		}
 	}
 }

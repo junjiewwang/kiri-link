@@ -114,14 +114,16 @@ function topology(rules, options = []) {
     `<span><i class="lg off"></i>− 断开互通（点线）</span>` +
     Object.entries(SHORT_STATE).map(([k, v]) =>
       `<span><i class="lg dot state-${esc(k)}"></i>${esc(v)}</span>`).join('') +
-    `<span>边颜色表示检验状态；hover 看详情，点击彩色边复测</span></div>`;
+    `<span>边颜色表示检验状态；hover 看详情，点击彩色边复测</span>` +
+    `<span>⇅ 15 秒平均速率 · 自动单位 · 仅统计经本程序转发的流量</span></div>`;
   const rail = `<aside class="topo-rail" aria-hidden="true">` +
     `<div class="topo-rail-kicker">SUBNETS / ${esc(String(data.nodes.length).padStart(2, '0'))}</div>` +
     `<ol class="topo-rail-list">` + data.nodes.map(n =>
       `<li class="topo-rail-row" data-cidr="${esc(n.cidr)}" title="${esc(n.detail)}">` +
       `<i class="rail-dot${n.effective ? ' is-effective' : ''}"></i>` +
       `<span class="rail-index">${esc(n.index)}</span>` +
-      `<span class="rail-cidr">${esc(n.cidr)}</span></li>`).join('') + `</ol></aside>`;
+      `<span class="rail-cidr">${esc(n.cidr)}</span>` +
+      `<span class="rail-rate" data-live="traffic.${esc(n.cidr)}">—</span></li>`).join('') + `</ol></aside>`;
   const summary = data.nodes.map(n => `${n.index} ${n.cidr}`).join('；') +
     '。' + data.edges.map(e => `${e.from} → ${e.to}：${e.label}`).join('；');
   return `<div class="topo-host"><div class="topo">` +

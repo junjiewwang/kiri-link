@@ -87,6 +87,22 @@ export function rate(key) {
   return Math.max(0, (Number(b[key] || 0) - Number(a[key] || 0)) / dt);
 }
 
+const RATE_UNITS = ['B/s', 'kB/s', 'MB/s', 'GB/s'];
+
+// fmtRate renders bytes/s in decimal (10^3) units. Keeping the previous unit
+// across the 1000 boundary stops a hovering value from flickering.
+export function fmtRate(bps, prevUnit) {
+  if (bps === null || bps === undefined || !Number.isFinite(bps)) return { text: '—', unit: null };
+  if (bps === 0) return { text: '0 B/s', unit: 'B/s' };
+  let idx = 0;
+  while (idx < RATE_UNITS.length - 1 && bps >= Math.pow(1000, idx + 1)) idx++;
+  const prev = RATE_UNITS.indexOf(prevUnit);
+  if (prev > 0 && idx === prev - 1 && bps >= 0.95 * Math.pow(1000, prev)) idx = prev;
+  const value = bps / Math.pow(1000, idx);
+  const digits = value >= 100 ? 0 : (value >= 10 ? 1 : 2);
+  return { text: `${value.toFixed(digits)} ${RATE_UNITS[idx]}`, unit: RATE_UNITS[idx] };
+}
+
 // sparkline draws the recent in/out rate; all coordinates are derived numbers.
 export function sparkline(values, width = 160, height = 42) {
   const pts = values.filter(v => Number.isFinite(v));

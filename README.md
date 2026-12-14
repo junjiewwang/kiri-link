@@ -39,7 +39,7 @@ Kiri 解决了「在 Mac 上跑容器」，但它的转发防火墙会丢掉内�
 | 跨子网网桥网关 | `iptables A+B` 网段对 → 每个网桥的用户态网关；`untested/dropped/forwarded/rejected` 判定与复测 |
 | 按容器名访问 | `<容器名>.docker`、`<service>.<project>.docker`（端口 53534），任意 TCP/UDP 端口 |
 | 期望状态控制面 | 宿主机配置 → `routes` + `iptables_pairs` → VM 收敛，30 秒重推 |
-| Dashboard | 路由校验、容器清单、子网拓扑、网关状态（`/`，仅回环） |
+| Dashboard | 路由校验、容器清单、子网拓扑、网关状态、按网段速率（15 秒平均、自动单位）（`/`，仅回环） |
 | MCP | `kiri-link mcp` 暴露 11 个 stdio 工具，供 IDE/Agent 查询与写入 |
 
 ## 架构

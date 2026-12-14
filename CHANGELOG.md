@@ -13,6 +13,10 @@ see `CONTRIBUTING.md` for the release flow.
   local build, reusing the container config and rollback tag.
 - Topology edges no longer carry text labels: state is read from colour and
   line style, with the short labels kept in the legend, tooltips and `sr-only`.
+- Added per-network byte rates: the VM counts bytes by allowed prefix and
+  exposes them in `/api/dataplane/status`; the dashboard shows a 15-second
+  average with automatic B/kB/MB/GB units in the subnet rail, and the global
+  signal band now uses byte rates too.
 
 ## 0.1.0
 

@@ -27,9 +27,11 @@ type Reporter interface {
 	Stats() StatsView
 }
 
-// Stats counts packets and sessions. The zero value is ready.
+// Stats counts packets, bytes and sessions. The zero value is ready.
 type Stats struct {
 	In, Out     atomic.Uint64
+	InBytes     atomic.Uint64
+	OutBytes    atomic.Uint64
 	TCPSessions atomic.Uint64
 	TCPClosed   atomic.Uint64
 	UDPSessions atomic.Uint64
@@ -44,6 +46,8 @@ type Stats struct {
 type StatsView struct {
 	In          uint64 `json:"in"`
 	Out         uint64 `json:"out"`
+	InBytes     uint64 `json:"in_bytes"`
+	OutBytes    uint64 `json:"out_bytes"`
 	TCPSessions uint64 `json:"tcp_sessions"`
 	TCPClosed   uint64 `json:"tcp_closed"`
 	UDPSessions uint64 `json:"udp_sessions"`
@@ -58,6 +62,7 @@ type StatsView struct {
 func (s *Stats) View() StatsView {
 	return StatsView{
 		In: s.In.Load(), Out: s.Out.Load(),
+		InBytes: s.InBytes.Load(), OutBytes: s.OutBytes.Load(),
 		TCPSessions: s.TCPSessions.Load(), TCPClosed: s.TCPClosed.Load(),
 		UDPSessions: s.UDPSessions.Load(), UDPClosed: s.UDPClosed.Load(),
 		EchoRelayed: s.EchoRelayed.Load(), Denied: s.Denied.Load(),

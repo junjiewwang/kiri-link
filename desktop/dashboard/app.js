@@ -72,12 +72,17 @@ function render() {
   if (say !== announced) { announced = say; document.getElementById('announcer').textContent = say; }
 }
 
+// Sample on every poll: an unchanged counter must still produce a sample, or
+// a stopped flow would keep showing the last non-zero rate forever.
 function sampleCounters() {
   const s = ui.dataplane?.stats;
   if (!s) return;
-  const last = ui.history[ui.history.length - 1];
-  if (last && last.in === (s.in || 0) && last.out === (s.out || 0)) return;
-  ui.history.push({ t: Date.now(), in: s.in || 0, out: s.out || 0 });
+  const traffic = {};
+  for (const t of ui.dataplane?.traffic || []) {
+    traffic[t.network] = { in: t.in_bytes || 0, out: t.out_bytes || 0 };
+  }
+  ui.history.push({ t: Date.now(), in: s.in || 0, out: s.out || 0,
+    in_bytes: s.in_bytes || 0, out_bytes: s.out_bytes || 0, traffic });
   if (ui.history.length > HISTORY_LIMIT) ui.history.shift();
 }
 

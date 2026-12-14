@@ -58,7 +58,7 @@ last_reconcile, last_error, unresolved}`.
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/health` | health + data plane name + version |
-| GET | `/api/dataplane/status` | counters, destinations, gateway view |
+| GET | `/api/dataplane/status` | counters (packets and bytes), destinations, `traffic` (cumulative bytes per allowed network), gateway view |
 | POST | `/api/dataplane/gateway/reprobe` | retest one pair or all |
 | GET/PUT | `/api/desired-state` | desired state |
 | GET | `/api/reconcile/status` | last reconcile result |

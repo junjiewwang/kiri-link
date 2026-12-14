@@ -158,6 +158,11 @@ func (s *VMHTTPServer) handleDataplaneStatus(w http.ResponseWriter, r *http.Requ
 			payload["echo_socket"] = kind
 		}
 	}
+	if traffic, ok := s.stats.(interface {
+		Traffic() []dataplane.TrafficView
+	}); ok {
+		payload["traffic"] = traffic.Traffic()
+	}
 	if s.gateway != nil {
 		payload["gateway"] = s.gateway.View()
 	}

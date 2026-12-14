@@ -17,7 +17,7 @@ export function signal() {
       `<div class="signal-mono" data-live="tcp.cum">${esc(v['tcp.cum'])}</div>`),
     signalCell('活跃 UDP 会话', `<div class="signal-num" data-live="udp.active">${esc(v['udp.active'])}</div>` +
       `<div class="signal-mono" data-live="udp.cum">${esc(v['udp.cum'])}</div>`),
-    signalCell('入站 / 出站包每秒', `<div class="signal-num" data-live="rate.in">${esc(v['rate.in'])}</div>` +
+    signalCell('入站 / 出站速率', `<div class="signal-num" data-live="rate.in">${esc(v['rate.in'])}</div>` +
       `<div class="signal-mono" data-live="rate.out">${esc(v['rate.out'])}</div>`),
     signalCell('IN / 15S 采样', sparkline(sampleRates()) + `<div class="signal-mono">累计差值算速率，刷新页面后重新采样</div>`),
   ].join('');

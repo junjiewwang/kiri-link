@@ -47,6 +47,20 @@ bash deploy/deploy-kiri.sh --status
 - IDE MCP 命令切到 `/opt/homebrew/bin/kiri-link mcp -port 2521` 后握手返回
   `serverInfo {name: kiri-link, version: 0.1.0}`。
 
+## 按网段速率的检查（2026-12-13）
+
+后端 `Stats` 的字节计数与 `Traffic` 的前缀归属由
+`docker/internal/dataplane/traffic_test.go` 的三个用例覆盖，随
+`(cd docker && go test -race -count=1 ./...)` 一起跑；前端 `fmtRate()` 的
+自动单位/迟滞与 `trafficRates()` 的差分可用 Node 直接导入 ES 模块验证。
+
+- `0 → 0 B/s`、`432 → 432 B/s`、`12345 → 12.3 kB/s`、
+  `2345678 → 2.35 MB/s`、`1200000000 → 1.20 GB/s`、无数据 `—`。
+- 边界迟滞：`1000 B/s → 1.00 kB/s`，回落到 `960` 仍是 `0.96 kB/s`，
+  `940` 才降为 `940 B/s`。
+- 采样改为每次轮询都留样本，流量停止后下一个 15 秒周期归零；VM 重启导致
+  累计回退时差分钳到 0，不产生负速率。
+
 ## 拓扑图无文字边标签的验收（2026-12-13）
 
 - 改动只在 `desktop/dashboard/topology.js` 的 `styleOf()` 与 `views.js` 的图例；

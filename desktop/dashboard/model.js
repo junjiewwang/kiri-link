@@ -1,6 +1,6 @@
 // Derived state. Every view reads the same selectors, so a figure has one
 // definition and one meaning; nothing here writes to the DOM.
-import { ui, fmt, rate, sparkline } from './core.js';
+import { ui, fmt, rate, sparkline, fmtRate } from './core.js';
 
 export const statusLabels = {
   ok: 'OK', missing: 'MISSING', conflict: 'CONFLICT', wrong_gw: 'WRONG GW', extra: 'EXTRA',
@@ -50,8 +50,34 @@ export function sampleRates() {
   return ui.history.map((h, i) => {
     if (i === 0) return 0;
     const dt = (h.t - ui.history[i - 1].t) / 1000;
-    return dt > 0 ? Math.max(0, ((h.in || 0) - (ui.history[i - 1].in || 0)) / dt) : 0;
+    return dt > 0 ? Math.max(0, ((h.in_bytes || 0) - (ui.history[i - 1].in_bytes || 0)) / dt) : 0;
   });
+}
+
+// Formatting keeps the last unit per figure so unit changes do not flicker.
+const rateUnits = {};
+function formatted(bps, key) {
+  const r = fmtRate(bps, rateUnits[key]);
+  rateUnits[key] = r.unit;
+  return r.text;
+}
+
+// trafficRates derives each allowed network's byte rate from the last two
+// samples: in and out are summed, as the rail shows one bidirectional figure.
+export function trafficRates() {
+  const h = ui.history;
+  if (h.length < 2) return {};
+  const a = h[h.length - 2], b = h[h.length - 1];
+  const dt = (b.t - a.t) / 1000;
+  if (dt <= 0) return {};
+  const out = {};
+  for (const t of ui.dataplane?.traffic || []) {
+    const cur = b.traffic?.[t.network], prev = a.traffic?.[t.network];
+    if (!cur || !prev) continue;
+    const bytes = Math.max(0, (cur.in || 0) - (prev.in || 0)) + Math.max(0, (cur.out || 0) - (prev.out || 0));
+    out[t.network] = formatted(bytes / dt, `traffic.${t.network}`);
+  }
+  return out;
 }
 
 // liveValues is the only source of the values patchLive writes. It is computed
@@ -63,7 +89,7 @@ export function liveValues() {
   const rec = ui.reconcile || {};
   const dns = ui.dns || {};
   const active = activeSessions(s);
-  const inRate = rate('in'), outRate = rate('out');
+  const inRate = rate('in_bytes'), outRate = rate('out_bytes');
   const points = /points="([^"]*)"/.exec(sparkline(sampleRates()))?.[1] || '';
   const cons = consistency();
   return {
@@ -75,8 +101,8 @@ export function liveValues() {
     'tcp.cum': `累计 ${fmt(s.tcp_sessions)} / 关闭 ${fmt(s.tcp_closed)}`,
     'udp.active': active.udp,
     'udp.cum': `累计 ${fmt(s.udp_sessions)} / 关闭 ${fmt(s.udp_closed)}`,
-    'rate.in': inRate === null ? '—' : inRate.toFixed(1),
-    'rate.out': `出 ${outRate === null ? '—' : outRate.toFixed(1)} · 累计 ${fmt(s.in)}/${fmt(s.out)}`,
+    'rate.in': formatted(inRate, 'rate.in'),
+    'rate.out': `出 ${formatted(outRate, 'rate.out')} · 累计包 ${fmt(s.in)}/${fmt(s.out)}`,
     'flow.in': fmt(s.in), 'flow.dropped': fmt(s.dropped), 'flow.denied': fmt(s.denied),
     'flow.echo': fmt(s.echo_relayed), 'flow.dial': fmt(s.dial_errors), 'flow.out': fmt(s.out),
     'cap.dataplane': dp.dataplane || 'unknown',
@@ -95,5 +121,6 @@ export function liveValues() {
     'health.vm': ui.vm?.vm_reachable ? 'VM 在线' : 'VM 离线',
     'health.pending': cons.aligned ? '策略已收敛' : `待收敛 ${cons.missing.length + cons.extra.length}`,
     sparkPoints: points,
+    ...Object.fromEntries(Object.entries(trafficRates()).map(([net, text]) => [`traffic.${net}`, text])),
   };
 }
