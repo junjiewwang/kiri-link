@@ -82,6 +82,7 @@ export function rate(key) {
   const h = ui.history;
   if (h.length < 2) return null;
   const a = h[h.length - 2], b = h[h.length - 1];
+  if (a.epoch !== b.epoch) return null; // counters restarted: no meaningful difference
   const dt = (b.t - a.t) / 1000;
   if (dt <= 0) return null;
   return Math.max(0, (Number(b[key] || 0) - Number(a[key] || 0)) / dt);

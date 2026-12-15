@@ -64,6 +64,21 @@ bash deploy/deploy-kiri.sh --status
   没有重复列表；子网互通拓扑右侧与图例恢复原样，口径是表格下方一行小字。
   真实流量后对应行显示非零速率，停手一个 15 秒周期归零。
 
+## VM 侧 1 小时历史的检查（2026-12-15）
+
+`docker/history_test.go` 的三个用例覆盖环形缓冲裁剪、原子落盘后恢复、
+累计计数器回退时的 epoch 分段与 TTL 淘汰，随
+`(cd docker && go test -race -count=1 ./...)` 一起跑；前端 `rate()` /
+`rateSeries()` / `trafficRates()` 的跨 epoch 行为可用 Node 导入 ES 模块验证
+（跨 epoch 分别是 `null` / `0` / `0 B/s`，不产生负速率）。
+
+- `GET /api/vm/dataplane/history` 返回 `{"samples":[…],"epoch":N}`；样本结构与
+  `ui.history` 相同，微图表与信号带无需改动。
+- 容器内文件 `/var/lib/kiri-link/history.json`（临时文件 + rename 原子写）。
+- 已知代价：`deploy/deploy-kiri.sh` 每次 `rm -f` + `run -d` 会清空可写层，
+  部署/回滚/换镜像后历史从头开始；普通 `docker restart` 不清空。
+- 老 VM 镜像无该端点时前端回退到浏览器内 10 分钟采样。
+
 ## 多 sparkline 与信号带流量格的检查（2026-12-14）
 
 `core.js` 的 `pointsOf()`、`sparkline(values, w, h, key)`、`patchLive()` 的多

@@ -50,8 +50,10 @@ function activeSessions(stats) {
 export function rateSeries(pick) {
   return ui.history.map((h, i) => {
     if (i === 0) return 0;
-    const dt = (h.t - ui.history[i - 1].t) / 1000;
-    return dt > 0 ? Math.max(0, (pick(h) - pick(ui.history[i - 1])) / dt) : 0;
+    const prev = ui.history[i - 1];
+    if (h.epoch !== prev.epoch) return 0;
+    const dt = (h.t - prev.t) / 1000;
+    return dt > 0 ? Math.max(0, (pick(h) - pick(prev)) / dt) : 0;
   });
 }
 export function sampleRates() { return rateSeries(h => h.in_bytes || 0); }
@@ -80,6 +82,10 @@ export function trafficRates() {
   const dt = (b.t - a.t) / 1000;
   if (dt <= 0) return {};
   const out = {};
+  if (a.epoch !== b.epoch) {
+    for (const t of ui.dataplane?.traffic || []) out[t.network] = formatted(0, `traffic.${t.network}`);
+    return out;
+  }
   for (const t of ui.dataplane?.traffic || []) {
     const cur = b.traffic?.[t.network], prev = a.traffic?.[t.network];
     if (!cur || !prev) continue;

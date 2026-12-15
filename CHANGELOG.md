@@ -13,6 +13,10 @@ see `CONTRIBUTING.md` for the release flow.
   local build, reusing the container config and rollback tag.
 - Topology edges no longer carry text labels: state is read from colour and
   line style, with the short labels kept in the legend, tooltips and `sr-only`.
+- The VM keeps one hour of 15s counter samples in its container filesystem
+  (`/api/dataplane/history`), so rate charts survive a page reload, work with
+  no dashboard open and are shared by clients; the browser falls back to its
+  in-memory window on older images. A container replacement clears the file.
 - The Route Management rate column now carries a tiny per-network sparkline
   with a hover value, and the signal band's two traffic cells became one with
   symmetric in/out numbers and a two-line sparkline; sparkline coordinates are

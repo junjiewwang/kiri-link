@@ -49,6 +49,8 @@ type VMHTTPServer struct {
 	gateway GatewaySource
 	// network reads the Docker bridges for subnet discovery.
 	network NetworkInfoProvider
+	// history samples the cumulative counters into the container's writable layer.
+	history *History
 }
 
 // NewVMHTTPServer creates the VM API server.
@@ -59,6 +61,27 @@ func NewVMHTTPServer(reconciler *AutoReconciler, localIP string, port int, dataP
 	if g, ok := gateway.(*dataplane.Gateway); ok && g == nil {
 		gateway = nil
 	}
+	var history *History
+	if stats != nil {
+		// The path is fixed by the program; no request or user input reaches it.
+		snapshot := func() Sample {
+			st := stats.Stats()
+			s := Sample{In: st.In, Out: st.Out, InBytes: st.InBytes, OutBytes: st.OutBytes,
+				Traffic: map[string]TrafficBytes{}}
+			if traffic, ok := stats.(interface{ Traffic() []dataplane.TrafficView }); ok {
+				for _, t := range traffic.Traffic() {
+					s.Traffic[t.Network] = TrafficBytes{In: t.InBytes, Out: t.OutBytes}
+				}
+			}
+			return s
+		}
+		h, err := NewHistory(DefaultHistoryPath, HistoryLimit, HistoryTTL, HistoryInterval, snapshot)
+		if err != nil {
+			fmt.Printf("[HISTORY] 无法读取历史文件，改用内存: %v\n", err)
+			h, _ = NewHistory("", HistoryLimit, HistoryTTL, HistoryInterval, snapshot)
+		}
+		history = h
+	}
 	return &VMHTTPServer{
 		reconciler: reconciler,
 		localIP:    localIP,
@@ -67,6 +90,7 @@ func NewVMHTTPServer(reconciler *AutoReconciler, localIP string, port int, dataP
 		stats:      stats,
 		containers: containers,
 		gateway:    gateway,
+		history:    history,
 	}
 }
 
@@ -80,6 +104,7 @@ func (s *VMHTTPServer) Start() error {
 	mux.HandleFunc("/api/reconcile/status", s.handleReconcileStatus)
 	mux.HandleFunc("/api/health", s.handleHealth)
 	mux.HandleFunc("/api/dataplane/status", s.handleDataplaneStatus)
+	mux.HandleFunc("/api/dataplane/history", s.handleDataplaneHistory)
 	mux.HandleFunc("/api/dataplane/gateway/reprobe", s.handleGatewayReprobe)
 
 	listenAddr := fmt.Sprintf("%s:%d", s.localIP, s.port)
@@ -96,6 +121,9 @@ func (s *VMHTTPServer) Start() error {
 		return fmt.Errorf("无法监听 %s: %v", listenAddr, err)
 	}
 
+	if s.history != nil {
+		go s.history.Run(context.Background())
+	}
 	go func() {
 		fmt.Printf("[VM-HTTP] HTTP API 已启动: http://%s\n", listenAddr)
 		if err := s.server.Serve(ln); err != nil && err != http.ErrServerClosed {
@@ -167,6 +195,21 @@ func (s *VMHTTPServer) handleDataplaneStatus(w http.ResponseWriter, r *http.Requ
 		payload["gateway"] = s.gateway.View()
 	}
 	s.writeJSON(w, http.StatusOK, payload)
+}
+
+// handleDataplaneHistory GET /api/dataplane/history: the samples the dashboard
+// uses for its rate charts. Older images without the endpoint fall back to
+// sampling in the browser.
+func (s *VMHTTPServer) handleDataplaneHistory(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "GET" {
+		s.writeError(w, http.StatusMethodNotAllowed, "仅支持 GET 方法")
+		return
+	}
+	if s.history == nil {
+		s.writeJSON(w, http.StatusOK, historyFile{Samples: []Sample{}})
+		return
+	}
+	s.writeJSON(w, http.StatusOK, s.history.View())
 }
 
 // handleGatewayReprobe POST /api/dataplane/gateway/reprobe

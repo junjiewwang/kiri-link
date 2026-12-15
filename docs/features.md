@@ -26,6 +26,8 @@
   路由管理表格新增「速率」列：每行一个微型 sparkline + 自动单位数值，
   hover 看当前值与近 10 分钟峰值；口径写在表格下方，不含子网间/内核转发流量。
   信号带的「流量 / 15S 采样」把入/出站数值对称显示并叠两条 sparkline（IN/OUT）。
+  VM 容器内每 15 秒采样并保留近 1 小时（`/api/dataplane/history`），刷新页面、
+  关闭页面、多浏览器都看同一份；`deploy-kiri.sh` 替换容器会清空这份文件。
 - **MCP**：`kiri-link mcp -port 2521` 暴露 11 个 stdio 工具，供 IDE/Agent
   查询与写入；写入路径与 dashboard 共用同一套校验。
 - **部署**：`deploy/deploy-kiri.sh` 一条命令构建并替换 VM 容器，健康检查失败自动回滚；

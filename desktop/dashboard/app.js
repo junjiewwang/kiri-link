@@ -100,25 +100,36 @@ async function load() {
     ['vmHealth', api.vmHealth()],
     ['dns', api.dnsStatus()],
     ['dataplane', api.dataplane()],
+    ['vmHistory', api.vmHistory()],
     ['reconcile', api.reconcileStatus()],
     ['containers', api.containers()],
     ['subnets', api.subnets()],
     ['config', api.config()],
   ];
-  const optional = new Set(['dataplane', 'vm', 'vmHealth', 'reconcile', 'dns', 'containers', 'subnets', 'config']);
+  const optional = new Set(['dataplane', 'vmHistory', 'vm', 'vmHealth', 'reconcile', 'dns', 'containers', 'subnets', 'config']);
   const results = await Promise.allSettled(jobs.map(([, p]) => p));
   const data = {};
   results.forEach((r, i) => {
     const key = jobs[i][0];
     if (r.status === 'fulfilled') {
       ui[key] = r.value;
-      data[key] = r.value;
+      // The history ring is large and changes every poll; it must not decide
+      // whether the structural render key changed.
+      if (key !== 'vmHistory') data[key] = r.value;
+    } else if (key === 'vmHistory') {
+      ui.vmHistory = null; // older VM images have no endpoint: sample locally
     } else if (!optional.has(key)) {
       ui[key] = null;
       data[key] = null;
     }
   });
-  sampleCounters();
+  // The VM keeps one hour of samples in its own filesystem. Where that
+  // endpoint is missing, the browser falls back to its in-memory window.
+  if (Array.isArray(ui.vmHistory?.samples) && ui.vmHistory.samples.length) {
+    ui.history = ui.vmHistory.samples;
+  } else {
+    sampleCounters();
+  }
   ui.loading = false;
   ui.error = results[0].status === 'rejected' ? `状态获取失败：${results[0].reason.message}` : '';
   const norm = normalized(data);
