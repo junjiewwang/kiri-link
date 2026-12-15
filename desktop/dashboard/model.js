@@ -142,7 +142,7 @@ export function liveValues() {
     },
     ...Object.fromEntries(Object.entries(trafficRates()).flatMap(([net, text]) => [
       [`traffic.${net}`, text],
-      [`traffic.${net}.tip`, `当前 ${text} · 近 10 分钟峰值 ${fmtRate(Math.max(0, ...trafficSeries(net))).text}`],
+      [`traffic.${net}.tip`, `当前 ${text} · 近 1 小时峰值 ${fmtRate(Math.max(0, ...trafficSeries(net))).text}`],
     ])),
   };
 }

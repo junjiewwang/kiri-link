@@ -173,7 +173,7 @@ export function renderConfig() {
       return `<tr><td>${esc(r.network)}</td><td>${r.expose ? badge('ok', 'expose') : dash('')}</td>` +
         `<td>${badge(sys, statusLabels[sys] || sys)}</td>` +
         `<td>${live ? badge('ok', '已生效') : badge('warn', '待收敛')}</td>` +
-        `<td class="rate-cell" data-live-title="${esc(`${key}.tip`)}" title="当前 — · 近 10 分钟峰值 —">` +
+        `<td class="rate-cell" data-live-title="${esc(`${key}.tip`)}" title="当前 — · 近 1 小时峰值 —">` +
         sparkline(trafficSeries(canonicalCIDR(r.network)), 56, 16, key) +
         `<span data-live="${esc(key)}">—</span></td>` +
         `<td><button class="btn danger" data-act="del-route" data-network="${esc(r.network)}">删除</button></td></tr>`;

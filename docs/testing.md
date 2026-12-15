@@ -84,7 +84,7 @@ bash deploy/deploy-kiri.sh --status
 `core.js` 的 `pointsOf()`、`sparkline(values, w, h, key)`、`patchLive()` 的多
 `data-live-points` / `data-live-title` 分支，以及 `model.js` 的 `rateSeries()`
 可用 Node 直接导入 ES 模块验证：坐标字符串、key 化 SVG、mock DOM 上的补丁、
-`trafficSeries()` 序列与 hover 文本（`当前 … · 近 10 分钟峰值 …`）。
+`trafficSeries()` 序列与 hover 文本（`当前 … · 近 1 小时峰值 …`）。
 `sampleRates()`/`outRates()`/`trafficSeries()` 共用 `rateSeries()`，不重复差分逻辑。
 
 - 表格 9 行各一个 `56×16` 小图，按 key 随轮询更新；无数据行是底线 + `—`。
