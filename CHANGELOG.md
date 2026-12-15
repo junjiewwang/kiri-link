@@ -5,6 +5,10 @@ see `CONTRIBUTING.md` for the release flow.
 
 ## Unreleased
 
+- Clicking a rate chart now pins its tooltip, so the mouse can travel across
+  the route table without the tooltip switching to another row or disappearing.
+  Click the same cell again, press Escape, or click outside to close; the
+  pinned view keeps its frozen snapshot while readouts still follow the cursor.
 - The chart tooltip now shows the whole one-hour series in a wider view: its
   width is 1.4x the hovered chart area (min 280px, capped by the viewport), and
   the SVG viewBox matches the CSS width 1:1 so axis text is not stretched.

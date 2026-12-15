@@ -16,6 +16,7 @@ let current = null;
 let anchorEl = null;
 let hideTimer = null;
 let initialized = false;
+let pinned = false;
 
 function ensureTip() {
   if (tip) return tip;
@@ -96,6 +97,7 @@ function annotate(i) {
 function show(key, el) {
   const data = chartSeries(key);
   if (!data || data.times.length < 2) return;
+  anchorEl?.removeAttribute('aria-describedby');
   anchorEl = el.closest('.rate-cell, .spark-stack') || el.parentElement;
   const t = ensureTip();
   const maxW = innerWidth - 16;
@@ -122,12 +124,30 @@ function move(e) {
   annotate(clamp(0, n - 1, Math.round(clamp(0, IW, vx - PAD.left) / step)));
 }
 
-function scheduleHide() { clearTimeout(hideTimer); hideTimer = setTimeout(hide, 120); }
+function scheduleHide() {
+  if (pinned) return;
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(hide, 120);
+}
 function hide() {
-  if (tip) tip.hidden = true;
+  if (tip) { tip.hidden = true; tip.classList.remove('pinned'); }
+  pinned = false;
   current = null;
   anchorEl?.removeAttribute('aria-describedby');
   anchorEl = null;
+}
+
+// A structural render() replaces the view DOM, so a pinned anchor can go stale
+// even though patchLive() only patches coordinates on every poll.
+function guardAnchor() {
+  if (pinned && anchorEl && !anchorEl.isConnected) hide();
+}
+
+function pin(key, el) {
+  clearTimeout(hideTimer);
+  pinned = true;
+  if (!current || current.key !== key || !tip || tip.hidden) show(key, el);
+  tip.classList.add('pinned');
 }
 
 export function initChartTooltip() {
@@ -137,6 +157,7 @@ export function initChartTooltip() {
   // HTML box instead: any part of the cell / signal-band chart area opens it.
   const boxOf = e => e.target.closest?.('.rate-cell, .spark-stack');
   document.addEventListener('mouseover', e => {
+    if (pinned) return;
     const box = boxOf(e);
     if (!box) return;
     const el = box.querySelector('[data-live-points]');
@@ -146,6 +167,7 @@ export function initChartTooltip() {
     show(el.dataset.livePoints, el);
   });
   document.addEventListener('mouseout', e => {
+    if (pinned) return;
     const box = boxOf(e);
     if (!box) return;
     if (e.relatedTarget?.closest?.('.chart-tooltip')) return;
@@ -153,6 +175,7 @@ export function initChartTooltip() {
     scheduleHide();
   });
   document.addEventListener('mousemove', e => {
+    guardAnchor();
     if (!current) return;
     if (e.target.closest?.('.chart-tooltip')) {
       clearTimeout(hideTimer);
@@ -160,6 +183,20 @@ export function initChartTooltip() {
     } else if (boxOf(e)) {
       clearTimeout(hideTimer);
     }
+  });
+  document.addEventListener('click', e => {
+    guardAnchor();
+    const box = boxOf(e);
+    if (box) {
+      const el = box.querySelector('[data-live-points]');
+      if (!el) return;
+      const key = el.dataset.livePoints;
+      if (pinned && current?.key === key) return hide();
+      pin(key, el);
+      return;
+    }
+    if (e.target.closest?.('.chart-tooltip')) return;
+    if (pinned) hide();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
 }

@@ -101,6 +101,14 @@ ES 模块验证序列、共享坐标与 `fmtRate()` 刻度。`chart.js` 的事�
   （1 小时窗口 15 分钟刻度、老镜像 10 分钟窗口 5 分钟刻度）。
 - hover 命中范围是 HTML 容器（`.rate-cell` / `.spark-stack`），不是细描边的
   polyline；单元格内移动用 `box.contains(relatedTarget)` 避免反复弹。
+- 点击固定：`chart.js` 的 `pinned` 状态让 `scheduleHide()`、`mouseover`、
+  `mouseout` 在固定期间直接返回，`document` 上一次 `click` 委托处理
+  「同格再点取消 / 切到另一格 / 点浮层内部保持 / 点外部关闭」；
+  Escape 由 `hide()` 统一清 `pinned` 与 `aria-describedby`。
+  `guardAnchor()` 用 `anchorEl.isConnected` 应对结构性 `render()` 重建视图，
+  `patchLive()` 只补坐标不影响固定态；`.pinned` 用 CSS 伪元素显示
+  「已固定 · Esc 关闭」，不改变 DOM 高度、`place()` 结果不变。
+  固定期间数据冻结成快照，浮层内 `mousemove` 仍更新十字线与读数。
 - 速率单元格用 `data-live-aria` 写 `aria-label`，不再有原生 `title` 与浮层叠加。
 - 曲线点时间只显示样本的绝对时钟 `HH:MM:SS`；后端采样对齐到
   `:00/:15/:30/:45`，X 轴另给「距现在多久」的 `-Xm … now` 刻度。
@@ -112,6 +120,11 @@ ES 模块验证序列、共享坐标与 `fmtRate()` 刻度。`chart.js` 的事�
   与 `ui.history` 相同的样本数（满窗 240）、浮层矩形完全在视口内；
   沿锚点移动后 points 不变；在浮层 SVG 上逐像素移动可命中全部 240 个时钟，
   且都能在 `ui.history` 找到。
+  点击固定的 CDP 验收：hover 第 0 行 → 点击 → 依次派发 9 行的
+  `mouseout`/`mouseover`/`mousemove`，断言标题与浮层矩形不变；进入浮层后
+  读数仍更新且十字线可见；点另一行切目标、`aria-describedby` 始终只有 1 个
+  属主；再点同格 / Escape / 点外部三种关闭后 `hidden=true`、
+  `aria-describedby` 全部清除；临时摘除锚点后 `mousemove` 会取消固定。
 
 ## 采样时钟相位的检查（2026-12-15）
 

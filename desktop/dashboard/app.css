@@ -389,6 +389,13 @@ table.roster td { word-break: normal; overflow-wrap: anywhere; }
   border-radius: var(--radius-sm); box-shadow: 0 8px 24px rgba(0, 0, 0, .22);
 }
 .chart-tooltip[hidden] { display: none; }
+/* Click to pin: the tooltip must survive the mouse travelling across rows. */
+.rate-cell, .spark-stack { cursor: pointer; }
+.chart-tooltip.pinned { border-top-color: var(--caution); }
+.chart-tooltip.pinned::after {
+  content: '已固定 · Esc 关闭'; position: absolute; top: 10px; right: 12px;
+  font-size: 9px; color: var(--caution);
+}
 .chart-head { display: flex; flex-direction: column; gap: 3px; margin-bottom: 6px; }
 .chart-head b { font-family: var(--font-head); font-size: 12px; color: var(--text); }
 .chart-head span { font-size: 9px; color: var(--text-faint); }
