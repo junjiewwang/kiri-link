@@ -59,7 +59,7 @@ last_reconcile, last_error, unresolved}`.
 |---|---|---|
 | GET | `/api/health` | health + data plane name + version |
 | GET | `/api/dataplane/status` | counters (packets and bytes), destinations, `traffic` (cumulative bytes per allowed network), gateway view |
-| GET | `/api/dataplane/history` | 1 hour of 15s counter samples (cumulative bytes, per-network `traffic`, epoch) from the container filesystem |
+| GET | `/api/dataplane/history` | 1 hour of 15s counter samples on wall-clock `:00/:15/:30/:45` boundaries (cumulative bytes, per-network `traffic`, epoch) from the container filesystem |
 | POST | `/api/dataplane/gateway/reprobe` | retest one pair or all |
 | GET/PUT | `/api/desired-state` | desired state |
 | GET | `/api/reconcile/status` | last reconcile result |

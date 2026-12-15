@@ -100,6 +100,22 @@ ES 模块验证序列、共享坐标与 `fmtRate()` 刻度。`chart.js` 的事�
 - 验证：hover 表格单元格任意位置与信号带图表区域都弹出浮层；`mousemove`
   后十字线、高亮点与「时间 + 各线速率」文本更新；轮询时浮层不重绑；窄屏不出界。
 
+## 采样时钟相位的检查（2026-12-15）
+
+`docker/history_test.go` 的 `TestHistorySampleGridAlignsToWallClock` 用固定时刻
+验证 `sampleGrid()` 向下取整到 epoch 锚定的 15 秒网格、`nextSampleGrid()` 返回
+下一个边界、零/亚毫秒间隔不除零；`TestHistoryRunAlignsSamplesToGrid` 以 100ms
+间隔起 `Run()`，断言产出样本的 `t` 全部落在网格上。两者随
+`(cd docker && go test -race -count=1 ./...)` 一起跑。
+
+- 采样 Timer 每轮从 `time.Now()` 重算下一个边界，延迟 tick 不累积相位漂移；
+  按落地时刻所在边界打戳，不会与恢复的历史样本产生相同 `t`（`rateSeries()` /
+  `rate()` / `trafficRates()` 的 `dt` 才不会为 0）。
+- 曲线点时间验收：hover 表格单元格后 `mousemove`，`[data-chart-time]` 是
+  `0秒/15秒/30秒/45秒 … · HH:MM:SS`，且 `HH:MM:SS` 的秒数为 00/15/30/45。
+- 新替换的容器在第一个边界前（≤15 秒）没有样本，此时前端用浏览器内采样兜底，
+  下一次轮询切回 VM 数组；`docker restart` 保留可写层历史，不受影响。
+
 ## 多 sparkline 与信号带流量格的检查（2026-12-14）
 
 `core.js` 的 `pointsOf()`、`sparkline(values, w, h, key)`、`patchLive()` 的多

@@ -5,6 +5,10 @@ see `CONTRIBUTING.md` for the release flow.
 
 ## Unreleased
 
+- VM history samples now land on wall-clock 15s boundaries (`:00/:15/:30/:45`),
+  so chart tooltip point times show regular clock values. The sampling timer is
+  re-armed from `time.Now()` every round to avoid phase drift; a freshly replaced
+  container has no samples until its first boundary.
 - Added `deploy/bump-formula.sh` to sync the Homebrew formula to a release tag
   and documented the release SOP in `CONTRIBUTING.md`.
 - Keep only the three `docs/` topic notes under version control; local

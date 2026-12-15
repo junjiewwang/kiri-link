@@ -65,18 +65,44 @@ func NewHistory(path string, limit int, ttl, interval time.Duration, sample Samp
 	return h, nil
 }
 
-// Run samples until ctx is done. The first sample is taken immediately so the
-// API has something to say before the first tick.
+// sampleGrid rounds now down to the Unix-epoch-anchored sampling grid, so a
+// 15s interval lands on :00/:15/:30/:45 whatever time the process started.
+// Samples carry this grid time rather than the few ms of timer jitter.
+func sampleGrid(now time.Time, interval time.Duration) time.Time {
+	step := interval.Milliseconds()
+	if step <= 0 {
+		return now
+	}
+	ms := now.UnixMilli()
+	q := ms / step
+	if ms < 0 && ms%step != 0 {
+		q--
+	}
+	return time.UnixMilli(q * step)
+}
+
+func nextSampleGrid(now time.Time, interval time.Duration) time.Time {
+	step := interval.Milliseconds()
+	if step <= 0 {
+		return now
+	}
+	return time.UnixMilli(sampleGrid(now, interval).UnixMilli() + step)
+}
+
+// Run samples on wall-clock grid points until ctx is done. Recomputing the
+// next boundary from time.Now() each round avoids phase drift after a delayed
+// tick; a delayed tick stamps the boundary it lands in, never the stale one.
+// A fresh container has no samples until the first boundary, which the
+// dashboard picks up on its next poll; a restart keeps the restored history.
 func (h *History) Run(ctx context.Context) {
-	h.add()
-	ticker := time.NewTicker(h.interval)
-	defer ticker.Stop()
 	for {
+		timer := time.NewTimer(time.Until(nextSampleGrid(time.Now(), h.interval)))
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			return
-		case <-ticker.C:
-			h.add()
+		case <-timer.C:
+			h.addAt(sampleGrid(time.Now(), h.interval))
 		}
 	}
 }
@@ -88,9 +114,11 @@ func (h *History) View() historyFile {
 	return historyFile{Epoch: h.epoch, Samples: append([]Sample(nil), h.samples...)}
 }
 
-func (h *History) add() {
+func (h *History) add() { h.addAt(time.Now()) }
+
+func (h *History) addAt(at time.Time) {
 	s := h.sample()
-	s.T = time.Now().UnixMilli()
+	s.T = at.UnixMilli()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if n := len(h.samples); n > 0 {
@@ -100,15 +128,15 @@ func (h *History) add() {
 		}
 	}
 	s.Epoch = h.epoch
-	h.samples = h.prune(append(h.samples, s))
+	h.samples = h.prune(append(h.samples, s), at)
 	if err := h.persist(); err != nil {
 		// Sampling must not die because the writable layer is unavailable.
 		os.Stderr.WriteString("[HISTORY] " + err.Error() + "\n")
 	}
 }
 
-func (h *History) prune(samples []Sample) []Sample {
-	cutoff := time.Now().Add(-h.ttl).UnixMilli()
+func (h *History) prune(samples []Sample, now time.Time) []Sample {
+	cutoff := now.Add(-h.ttl).UnixMilli()
 	kept := make([]Sample, 0, len(samples))
 	for _, s := range samples {
 		if s.T >= cutoff {
@@ -136,7 +164,7 @@ func (h *History) load() error {
 	if err := json.Unmarshal(b, &f); err != nil {
 		return err
 	}
-	h.epoch, h.samples = f.Epoch, h.prune(f.Samples)
+	h.epoch, h.samples = f.Epoch, h.prune(f.Samples, time.Now())
 	return nil
 }
 
