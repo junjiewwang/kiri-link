@@ -5,6 +5,9 @@ see `CONTRIBUTING.md` for the release flow.
 
 ## Unreleased
 
+- The route table's rate cell now stacks in/out sparklines at 56x24 on one
+  shared Y scale, with the two figures shown on separate lines, and the hover
+  chart shows both lines. The iptables pair table keeps its single-line cell.
 - Added subnet-pair traffic: the gateway's per-bridge byte counters (already
   kept by destination prefix) are now exposed as `gateway.traffic` and sampled
   into history under directional `pairs` keys. The existing iptables pair table

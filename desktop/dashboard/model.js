@@ -59,10 +59,15 @@ export function rateSeries(pick) {
 export function sampleRates() { return rateSeries(h => h.in_bytes || 0); }
 export function outRates() { return rateSeries(h => h.out_bytes || 0); }
 
-// One network's rate series: in and out are summed, as the table shows one
-// bidirectional figure.
-export function trafficSeries(net) {
-  return rateSeries(h => (h.traffic?.[net]?.in || 0) + (h.traffic?.[net]?.out || 0));
+// One network's in/out series; the table stacks them on one shared Y scale.
+export function trafficInSeries(net) {
+  return rateSeries(h => h.traffic?.[net]?.in || 0);
+}
+export function trafficOutSeries(net) {
+  return rateSeries(h => h.traffic?.[net]?.out || 0);
+}
+export function trafficCeiling(net) {
+  return sharedCeiling([trafficInSeries(net), trafficOutSeries(net)]);
 }
 
 // A configured iptables pair is bidirectional in the UI, so its key sorts the
@@ -91,10 +96,11 @@ export function chartSeries(key) {
   }
   const prefix = 'traffic.';
   if (key.startsWith(prefix)) {
-    const net = key.slice(prefix.length);
+    const net = key.slice(prefix.length).replace(/\.(in|out)$/, '');
     return { title: `宿主机 ↔ ${net}`, times,
-      note: '15 秒平均 · 自动单位 · 不含子网间/内核转发流量',
-      lines: [{ label: net, series: trafficSeries(net), cls: 'in' }] };
+      note: '15 秒平均 · 自动单位 · 入/出共用 Y 轴 · 不含子网间/内核转发流量',
+      lines: [{ label: '入 IN', series: trafficInSeries(net), cls: 'in' },
+        { label: '出 OUT', series: trafficOutSeries(net), cls: 'out' }] };
   }
   const pair = 'pair.';
   if (key.startsWith(pair)) {
@@ -121,8 +127,8 @@ function formatted(bps, key) {
   return r.text;
 }
 
-// trafficRates derives each allowed network's byte rate from the last two
-// samples: in and out are summed, as the rail shows one bidirectional figure.
+// trafficRates derives each allowed network's in/out byte rates from the last
+// two samples. Directions keep their own hysteresis unit slot in formatted().
 export function trafficRates() {
   const h = ui.history;
   if (h.length < 2) return {};
@@ -130,15 +136,14 @@ export function trafficRates() {
   const dt = (b.t - a.t) / 1000;
   if (dt <= 0) return {};
   const out = {};
-  if (a.epoch !== b.epoch) {
-    for (const t of ui.dataplane?.traffic || []) out[t.network] = formatted(0, `traffic.${t.network}`);
-    return out;
-  }
   for (const t of ui.dataplane?.traffic || []) {
     const cur = b.traffic?.[t.network], prev = a.traffic?.[t.network];
-    if (!cur || !prev) continue;
-    const bytes = Math.max(0, (cur.in || 0) - (prev.in || 0)) + Math.max(0, (cur.out || 0) - (prev.out || 0));
-    out[t.network] = formatted(bytes / dt, `traffic.${t.network}`);
+    const epochReset = a.epoch !== b.epoch;
+    const diff = key => !epochReset && cur && prev ? Math.max(0, (cur[key] || 0) - (prev[key] || 0)) : 0;
+    out[t.network] = {
+      in: formatted(diff('in') / dt, `traffic.${t.network}.in`),
+      out: formatted(diff('out') / dt, `traffic.${t.network}.out`),
+    };
   }
   return out;
 }
@@ -204,13 +209,17 @@ export function liveValues() {
     sparkPoints: {
       'global.in': pointsOf(ins, 160, 42, bandCeiling),
       'global.out': pointsOf(outs, 160, 42, bandCeiling),
-      ...Object.fromEntries((dp.traffic || []).map(t =>
-        [`traffic.${t.network}`, pointsOf(trafficSeries(t.network), 56, 16)])),
+      ...Object.fromEntries((dp.traffic || []).flatMap(t => {
+        const net = t.network, ceiling = trafficCeiling(net);
+        return [[`traffic.${net}.in`, pointsOf(trafficInSeries(net), 56, 24, ceiling)],
+          [`traffic.${net}.out`, pointsOf(trafficOutSeries(net), 56, 24, ceiling)]];
+      })),
       ...Object.fromEntries(pairKeys().map(k => [`pair.${k}`, pointsOf(pairSeries(k), 56, 16)])),
     },
-    ...Object.fromEntries(Object.entries(trafficRates()).flatMap(([net, text]) => [
-      [`traffic.${net}`, text],
-      [`traffic.${net}.tip`, `当前 ${text} · 近 1 小时峰值 ${fmtRate(Math.max(0, ...trafficSeries(net))).text}`],
+    ...Object.fromEntries(Object.entries(trafficRates()).flatMap(([net, r]) => [
+      [`traffic.${net}.rate.in`, `入 ${r.in}`],
+      [`traffic.${net}.rate.out`, `出 ${r.out}`],
+      [`traffic.${net}.tip`, `当前 入 ${r.in} · 出 ${r.out} · 近 1 小时峰值 入 ${fmtRate(Math.max(0, ...trafficInSeries(net))).text} · 出 ${fmtRate(Math.max(0, ...trafficOutSeries(net))).text}`],
     ])),
     ...Object.fromEntries(Object.entries(pairRates()).flatMap(([k, text]) => [
       [`pair.${k}.rate`, text],

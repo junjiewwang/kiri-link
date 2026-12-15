@@ -4,7 +4,8 @@
 import { ui, esc, badge, dash, table, emptyState, ipInPrefix, canonicalCIDR, sparkline } from './core.js';
 import {
   statusLabels, containerResolvable,   containerHostNetwork, containerOutsideOfRouting,
-  consistency, subnetOptions, SHORT_STATE, trafficSeries, pairKey, pairSeries,
+  consistency, subnetOptions, SHORT_STATE, trafficInSeries, trafficOutSeries,
+  trafficCeiling, pairKey, pairSeries,
 } from './model.js';
 import { input, panel, rosterEmpty, configRows, selectField } from './primitives.js';
 
@@ -169,20 +170,26 @@ export function renderConfig() {
     r => {
       const sys = cons.sys.get(String(r.network).trim()) || 'missing';
       const live = cons.prefixes.includes(String(r.network).trim());
-      const key = `traffic.${canonicalCIDR(r.network)}`;
+      const net = canonicalCIDR(r.network);
+      const key = `traffic.${net}`;
+      const ceiling = trafficCeiling(net);
       return `<tr><td>${esc(r.network)}</td><td>${r.expose ? badge('ok', 'expose') : dash('')}</td>` +
         `<td>${badge(sys, statusLabels[sys] || sys)}</td>` +
         `<td>${live ? badge('ok', '已生效') : badge('warn', '待收敛')}</td>` +
-        `<td class="rate-cell" data-live-aria="${esc(`${key}.tip`)}" aria-label="当前 — · 近 1 小时峰值 —">` +
-        sparkline(trafficSeries(canonicalCIDR(r.network)), 56, 16, key) +
-        `<span data-live="${esc(key)}">—</span></td>` +
+        `<td class="rate-cell" data-live-aria="${esc(`${key}.tip`)}" aria-label="当前 入 — · 出 —">` +
+        `<span class="rate-stack">` +
+        sparkline(trafficInSeries(net), 56, 24, `${key}.in`, ceiling) +
+        sparkline(trafficOutSeries(net), 56, 24, `${key}.out`, ceiling) +
+        `</span><span class="rate-nums">` +
+        `<span data-live="${esc(`${key}.rate.in`)}">入 —</span>` +
+        `<span data-live="${esc(`${key}.rate.out`)}">出 —</span></span></td>` +
         `<td><button class="btn danger" data-act="del-route" data-network="${esc(r.network)}">删除</button></td></tr>`;
     }) || emptyState('暂无路由配置');
   const routesBody = `<div class="consistency"><div class="row">` +
     `<span class="hint" data-live="route.summary">${esc(`配置 ${cons.conf.length} · VM 生效 ${cons.prefixes.length} · 系统路由 ${cons.sysOk}/${cons.conf.length} 正常`)}</span></div></div>` +
     `<div class="row" style="margin:12px 0"><button class="btn" data-act="discover">自动发现 Docker 子网</button></div>` +
     (discoverNotice ? `<div class="notice">${discoverNotice}</div>` : '') + routes +
-    `<div class="hint" style="margin-top:8px">速率 = 宿主机 ↔ 该网段 · 15 秒平均 · 自动单位 · 不含子网间/内核转发流量</div>` +
+    `<div class="hint" style="margin-top:8px">速率 = 宿主机 ↔ 该网段 · 15 秒平均 · 自动单位 · 入/出共用 Y 轴 · 不含子网间/内核转发流量</div>` +
     `<div class="row" style="margin-top:12px">` + input('cfgRoute', '', '172.17.0.0/16') +
     `<label class="hint"><input type="checkbox" data-field="cfgRouteExpose"${ui.forms.cfgRouteExpose ? ' checked' : ''}> expose</label>` +
     `<button class="btn primary" data-act="add-route">添加</button></div>`;

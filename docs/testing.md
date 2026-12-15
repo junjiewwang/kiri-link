@@ -60,9 +60,20 @@ bash deploy/deploy-kiri.sh --status
   `940` 才降为 `940 B/s`。
 - 采样改为每次轮询都留样本，流量停止后下一个 15 秒周期归零；VM 重启导致
   累计回退时差分钳到 0，不产生负速率。
-- 速率是「02 配置 → 路由管理」原有表格的一列（`data-live="traffic.<cidr>"`），
-  没有重复列表；子网互通拓扑右侧与图例恢复原样，口径是表格下方一行小字。
+- 速率是「02 配置 → 路由管理」原有表格的一列，没有重复列表；
+  子网互通拓扑右侧与图例恢复原样，口径是表格下方一行小字。
   真实流量后对应行显示非零速率，停手一个 15 秒周期归零。
+- 双线速率格：`model.js` 的 `trafficInSeries()` / `trafficOutSeries()` /
+  `trafficCeiling()` 与 `sharedCeiling()` 保证小图和放大图同尺；
+  `sparkPoints` 用 `traffic.<cidr>.in` / `.out` 两个 key，
+  `trafficRates()` 按方向分别存迟滞单位槽；`chartSeries('traffic.….in|.out')`
+  返回 `入 IN`/`出 OUT` 两条线，`chart.js` 不改。
+  `views.js` 用 `.rate-stack`（56×24 相对容器 + 两条绝对定位 svg），
+  `.rate-nums` 竖排两个 `data-live`，配对表仍用 `.rate-cell .spark` 的 56×16 单线。
+- CDP 验收：速率格 2 个 `[data-live-points]`、2 个 `[data-live]`、两条 svg 都是
+  `viewBox 0 0 56 24` 且描边分别为 `--signal`/`--caution`；放大图 2 条线 2 个点，
+  读数行 `入 IN … · 出 OUT …`；`trafficCeiling()` 与两条线的坐标一致
+  （小幅度方向贴底）；行高仍 74.8px，配对表小图仍 16px 单 key。
 
 ## 按网段对速率的检查（2026-12-15）
 
