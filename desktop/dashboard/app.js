@@ -1,4 +1,5 @@
 import { ui, esc, setHTML, toast, patchLive, normalized, overlaps, HISTORY_LIMIT } from './core.js';
+import { initChartTooltip } from './chart.js';
 import { api } from './api.js';
 import { subnetOptions, liveValues } from './model.js';
 import { syncDiagnosticsDrawer } from './diagnostics.js';
@@ -425,4 +426,5 @@ app.classList.add('is-entering');
 render();
 load();
 startPolling();
+initChartTooltip();
 setTimeout(() => app.classList.remove('is-entering'), 600);

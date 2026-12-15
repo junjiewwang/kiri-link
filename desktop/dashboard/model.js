@@ -65,6 +65,25 @@ export function trafficSeries(net) {
   return rateSeries(h => (h.traffic?.[net]?.in || 0) + (h.traffic?.[net]?.out || 0));
 }
 
+// chartSeries is the one place a sparkline key becomes its series, labels and
+// time axis. The chart tooltip and the tiny charts read the same definition.
+export function chartSeries(key) {
+  const times = ui.history.map(h => h.t);
+  if (key === 'global.in' || key === 'global.out') {
+    return { title: '入站 / 出站', times, note: '15 秒平均 · 自动单位 · 累计差值算速率',
+      lines: [{ label: '入 IN', series: sampleRates(), cls: 'in' },
+        { label: '出 OUT', series: outRates(), cls: 'out' }] };
+  }
+  const prefix = 'traffic.';
+  if (key.startsWith(prefix)) {
+    const net = key.slice(prefix.length);
+    return { title: `宿主机 ↔ ${net}`, times,
+      note: '15 秒平均 · 自动单位 · 不含子网间/内核转发流量',
+      lines: [{ label: net, series: trafficSeries(net), cls: 'in' }] };
+  }
+  return null;
+}
+
 // Formatting keeps the last unit per figure so unit changes do not flicker.
 const rateUnits = {};
 function formatted(bps, key) {

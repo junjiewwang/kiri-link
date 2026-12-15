@@ -106,14 +106,15 @@ export function fmtRate(bps, prevUnit) {
 
 // pointsOf is the derived coordinates of one rate series, shared by the
 // markup renderer and patchLive so no SVG parsing is needed.
-export function pointsOf(values, width = 160, height = 42) {
+export function pointsOf(values, width = 160, height = 42, ceiling) {
   const pts = values.filter(v => Number.isFinite(v));
   if (pts.length < 2) return '';
-  const max = Math.max(1, ...pts);
+  const max = ceiling === undefined ? Math.max(1, ...pts) : Math.max(1, ceiling);
   const step = width / (pts.length - 1);
   return pts.map((v, i) => `${(i * step).toFixed(1)},${(height - 2 - (v / max) * (height - 6)).toFixed(1)}`).join(' ');
 }
 
+// A shared ceiling lets several lines be drawn on one comparable Y axis.
 // sparkline draws one rate series. key names the live coordinate slot, so many
 // sparklines can be patched independently from one values object.
 export function sparkline(values, width = 160, height = 42, key = '') {

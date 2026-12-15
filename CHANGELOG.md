@@ -17,6 +17,9 @@ see `CONTRIBUTING.md` for the release flow.
   (`/api/dataplane/history`), so rate charts survive a page reload, work with
   no dashboard open and are shared by clients; the browser falls back to its
   in-memory window on older images. A container replacement clears the file.
+- Hovering any rate sparkline opens an enlarged chart tooltip with time/rate
+  axes, ticks and the value of the nearest sample under the cursor; the signal
+  band's in/out lines share one comparable Y axis.
 - The Route Management rate column now carries a tiny per-network sparkline
   with a hover value, and the signal band's two traffic cells became one with
   symmetric in/out numbers and a two-line sparkline; sparkline coordinates are

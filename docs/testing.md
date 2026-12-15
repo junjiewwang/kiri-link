@@ -79,6 +79,21 @@ bash deploy/deploy-kiri.sh --status
   部署/回滚/换镜像后历史从头开始；普通 `docker restart` 不清空。
 - 老 VM 镜像无该端点时前端回退到浏览器内 10 分钟采样。
 
+## 图表 tooltip 的检查（2026-12-15）
+
+`model.js` 的 `chartSeries(key)` 是 key → 序列/标签/时间轴的唯一映射，
+`core.js` 的 `pointsOf(values, w, h, ceiling)` 支持共享 Y 轴；可用 Node 导入
+ES 模块验证序列、共享坐标与 `fmtRate()` 刻度。`chart.js` 的事件在 document
+上委托一次（`patchLive` 不重建小图），浮层有 `role="tooltip"` 与
+`aria-describedby`，Escape 可关闭。
+
+- 放大图 `240×100` viewBox、`preserveAspectRatio="none"`；鼠标坐标按
+  `getBoundingClientRect()` 换算，不直接用 `offsetX`。
+- Y 轴 0 / 半程 / 峰值三段（自动单位），X 轴按窗口自适应（1 小时 15 分钟
+  刻度、老镜像 10 分钟窗口 5 分钟刻度）。
+- 验证：hover 表格小图与信号带曲线都弹出浮层；`mousemove` 后十字线、高亮点
+  与「时间 + 各线速率」文本更新；轮询时浮层不重绑；窄屏不出界。
+
 ## 多 sparkline 与信号带流量格的检查（2026-12-14）
 
 `core.js` 的 `pointsOf()`、`sparkline(values, w, h, key)`、`patchLive()` 的多
