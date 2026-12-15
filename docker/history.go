@@ -35,6 +35,9 @@ type Sample struct {
 	InBytes  uint64                  `json:"in_bytes"`
 	OutBytes uint64                  `json:"out_bytes"`
 	Traffic  map[string]TrafficBytes `json:"traffic"`
+	// Pairs are the gateway's cumulative bytes by "from->to" network pair, so
+	// the rate charts of a subnet pair need no other data shape.
+	Pairs map[string]TrafficBytes `json:"pairs,omitempty"`
 }
 
 type SampleFn func() Sample

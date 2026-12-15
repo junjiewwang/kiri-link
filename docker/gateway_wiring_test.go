@@ -1,9 +1,9 @@
 package main
 
 import (
-	"github.com/junjiewwang/kiri-link/docker/internal/dataplane"
 	"encoding/json"
 	"errors"
+	"github.com/junjiewwang/kiri-link/docker/internal/dataplane"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -160,6 +160,7 @@ var theGateway = &fakeGateway{view: dataplane.GatewayView{
 		{From: "172.19.0.0/16", To: "172.17.0.0/16", State: "untested"},
 	},
 	Bridges: []dataplane.BridgeView{{Name: "kiri0", Address: "172.17.0.1/16", Destinations: []string{"172.19.0.0/16"}}},
+	Traffic: []dataplane.PairTrafficView{{From: "172.17.0.0/16", To: "172.19.0.0/16", InBytes: 1200, OutBytes: 300}},
 }}
 
 func TestDataplaneStatusReportsTheGatewayAndEachPair(t *testing.T) {
@@ -184,6 +185,23 @@ func TestDataplaneStatusReportsTheGatewayAndEachPair(t *testing.T) {
 	}
 	if bridge, _ := bridges[0].(map[string]interface{}); bridge["name"] != "kiri0" || bridge["address"] != "172.17.0.1/16" {
 		t.Errorf("bridge = %v", bridge)
+	}
+	traffic, _ := gateway["traffic"].([]interface{})
+	if len(traffic) != 1 {
+		t.Fatalf("traffic = %v; want the bridge's pair bytes", traffic)
+	}
+	if p, _ := traffic[0].(map[string]interface{}); p["from"] != "172.17.0.0/16" || p["to"] != "172.19.0.0/16" || p["in_bytes"] != float64(1200) || p["out_bytes"] != float64(300) {
+		t.Errorf("pair traffic = %v", p)
+	}
+
+	// The history snapshot carries the same directional pair key.
+	s.history.add()
+	samples := s.history.View().Samples
+	if len(samples) == 0 {
+		t.Fatal("no history sample")
+	}
+	if pair := samples[len(samples)-1].Pairs["172.17.0.0/16->172.19.0.0/16"]; pair.In != 1200 || pair.Out != 300 {
+		t.Errorf("sample pairs = %+v; want 1200/300", samples[len(samples)-1].Pairs)
 	}
 
 	// Without a gateway there is nothing to say of it.

@@ -65,6 +65,21 @@ export function trafficSeries(net) {
   return rateSeries(h => (h.traffic?.[net]?.in || 0) + (h.traffic?.[net]?.out || 0));
 }
 
+// A configured iptables pair is bidirectional in the UI, so its key sorts the
+// two networks; the VM samples each direction separately under "from->to".
+export function pairKey(a, b) { return [a, b].sort().join('|'); }
+export function pairKeys() {
+  return (ui.config?.iptables || []).filter(p => p.action !== 'disconnect')
+    .map(p => pairKey(p.subnet_a, p.subnet_b));
+}
+function pairBytes(h, key) {
+  const [a, b] = key.split('|');
+  const p = h.pairs || {};
+  const x = p[`${a}->${b}`] || {}, y = p[`${b}->${a}`] || {};
+  return (x.in || 0) + (x.out || 0) + (y.in || 0) + (y.out || 0);
+}
+export function pairSeries(key) { return rateSeries(h => pairBytes(h, key)); }
+
 // chartSeries is the one place a sparkline key becomes its series, labels and
 // time axis. The chart tooltip and the tiny charts read the same definition.
 export function chartSeries(key) {
@@ -80,6 +95,14 @@ export function chartSeries(key) {
     return { title: `宿主机 ↔ ${net}`, times,
       note: '15 秒平均 · 自动单位 · 不含子网间/内核转发流量',
       lines: [{ label: net, series: trafficSeries(net), cls: 'in' }] };
+  }
+  const pair = 'pair.';
+  if (key.startsWith(pair)) {
+    const k = key.slice(pair.length);
+    const [a, b] = k.split('|');
+    return { title: `${a} ↔ ${b}`, times,
+      note: '15 秒平均 · 自动单位 · 经网关转发的子网间流量（双向合计）',
+      lines: [{ label: '双向', series: pairSeries(k), cls: 'in' }] };
   }
   return null;
 }
@@ -116,6 +139,22 @@ export function trafficRates() {
     if (!cur || !prev) continue;
     const bytes = Math.max(0, (cur.in || 0) - (prev.in || 0)) + Math.max(0, (cur.out || 0) - (prev.out || 0));
     out[t.network] = formatted(bytes / dt, `traffic.${t.network}`);
+  }
+  return out;
+}
+
+// pairRates differentiates the last two samples of every configured pair,
+// summing both directions and the in/out counters like trafficRates does.
+export function pairRates() {
+  const h = ui.history;
+  if (h.length < 2) return {};
+  const a = h[h.length - 2], b = h[h.length - 1];
+  const dt = (b.t - a.t) / 1000;
+  if (dt <= 0) return {};
+  const out = {};
+  for (const key of pairKeys()) {
+    const bytes = a.epoch !== b.epoch ? 0 : Math.max(0, pairBytes(b, key) - pairBytes(a, key));
+    out[key] = formatted(bytes / dt, key);
   }
   return out;
 }
@@ -167,10 +206,15 @@ export function liveValues() {
       'global.out': pointsOf(outs, 160, 42, bandCeiling),
       ...Object.fromEntries((dp.traffic || []).map(t =>
         [`traffic.${t.network}`, pointsOf(trafficSeries(t.network), 56, 16)])),
+      ...Object.fromEntries(pairKeys().map(k => [`pair.${k}`, pointsOf(pairSeries(k), 56, 16)])),
     },
     ...Object.fromEntries(Object.entries(trafficRates()).flatMap(([net, text]) => [
       [`traffic.${net}`, text],
       [`traffic.${net}.tip`, `当前 ${text} · 近 1 小时峰值 ${fmtRate(Math.max(0, ...trafficSeries(net))).text}`],
+    ])),
+    ...Object.fromEntries(Object.entries(pairRates()).flatMap(([k, text]) => [
+      [`pair.${k}.rate`, text],
+      [`pair.${k}.tip`, `当前 ${text} · 近 1 小时峰值 ${fmtRate(Math.max(0, ...pairSeries(k))).text}`],
     ])),
   };
 }

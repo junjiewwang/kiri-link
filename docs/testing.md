@@ -64,6 +64,26 @@ bash deploy/deploy-kiri.sh --status
   没有重复列表；子网互通拓扑右侧与图例恢复原样，口径是表格下方一行小字。
   真实流量后对应行显示非零速率，停手一个 15 秒周期归零。
 
+## 按网段对速率的检查（2026-12-15）
+
+`docker/gateway_wiring_test.go` 的 `TestDataplaneStatusReportsTheGatewayAndEachPair`
+断言 `gateway.traffic` 的 `from`/`to`/`in_bytes`/`out_bytes`，以及历史快照里
+`"from->to"` 键的累计值；随 `(cd docker && go test -race -count=1 ./...)` 一起跑。
+前端 `pairKey()` / `pairSeries()` / `pairRates()` / `chartSeries('pair.…')`
+可用 Node 导入 ES 模块验证。
+
+- 计数来源是每个网桥 `Netstack` 已有的 `Traffic`（`netstack.go` 入向按目标
+  前缀、出向按源前缀 `note()`），`Gateway.View()` 只把它与 `br.network` 配对
+  后暴露，不新增计数路径、不需要 `CAP_BPF` / `CAP_NET_ADMIN`。
+- VM 侧 `Sample.pairs` 按方向存键；前端把 `A->B` 与 `B->A`、以及 in/out
+  求和成一行双向速率（`pairKey()` 用排序后的 `A|B` 作为 UI 键）。
+- 速率是「02 配置 → 子网互通 (iptables)」原有表格新增的一列
+  （`data-live="pair.<key>.rate"` + `sparkline(..., 'pair.<key>')`），
+  hover 复用同一套放大图（`chartSeries` 的 `pair.` 分支），没有重复列表；
+  口径写在表格下方，不含内核直接转发的流量。
+- CDP 验收：`gateway.traffic` 与 `ui.history[].pairs` 一致、两方向合计正确、
+  表格 `data-live` 文本随轮询更新；`forwarded` 状态的配对无字节可见。
+
 ## VM 侧 1 小时历史的检查（2026-12-15）
 
 `docker/history_test.go` 的三个用例覆盖环形缓冲裁剪、原子落盘后恢复、

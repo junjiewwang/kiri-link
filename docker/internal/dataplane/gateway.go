@@ -106,12 +106,23 @@ type BridgeView struct {
 	Stats        StatsView `json:"stats"`
 }
 
+// PairTrafficView is one bridge's cumulative bytes to one paired network.
+// The gateway's netstack already counts these by destination prefix; the view
+// pairs them with the bridge's own network so the dashboard can chart a pair.
+type PairTrafficView struct {
+	From     string `json:"from"`
+	To       string `json:"to"`
+	InBytes  uint64 `json:"in_bytes"`
+	OutBytes uint64 `json:"out_bytes"`
+}
+
 // GatewayView is the gateway as the status reports it.
 type GatewayView struct {
 	Running bool              `json:"running"`
 	Reprobe string            `json:"reprobe"`
 	Pairs   []PairView        `json:"pairs"`
 	Bridges []BridgeView      `json:"bridges"`
+	Traffic []PairTrafficView `json:"traffic,omitempty"`
 	Errors  map[string]string `json:"errors,omitempty"`
 	Stats   GatewayStatsView  `json:"stats"`
 }
@@ -398,15 +409,22 @@ func (g *Gateway) View() GatewayView {
 		}
 	}
 	bridges := make([]BridgeView, 0, len(g.bridges))
+	traffic := make([]PairTrafficView, 0, len(g.bridges))
 	for _, br := range g.bridges {
 		bridges = append(bridges, BridgeView{
 			Name: br.link.Name, Address: netip.PrefixFrom(br.gateway(), br.link.Address.Bits()).String(), MAC: br.link.MAC.String(), MTU: br.link.MTU,
 			Destinations: g.prefixCIDRs(br.net.Destinations().Prefixes()),
 			EchoOff:      br.net.EchoOff(), Stats: br.net.Stats(),
 		})
+		for _, t := range br.net.Traffic() {
+			traffic = append(traffic, PairTrafficView{
+				From: br.network.String(), To: t.Network,
+				InBytes: t.InBytes, OutBytes: t.OutBytes,
+			})
+		}
 	}
 	g.mu.Unlock()
-	view.Pairs, view.Bridges = pairs, bridges
+	view.Pairs, view.Bridges, view.Traffic = pairs, bridges, traffic
 	return view
 }
 

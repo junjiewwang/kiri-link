@@ -82,8 +82,12 @@ function sampleCounters() {
   for (const t of ui.dataplane?.traffic || []) {
     traffic[t.network] = { in: t.in_bytes || 0, out: t.out_bytes || 0 };
   }
+  const pairs = {};
+  for (const p of ui.dataplane?.gateway?.traffic || []) {
+    pairs[`${p.from}->${p.to}`] = { in: p.in_bytes || 0, out: p.out_bytes || 0 };
+  }
   ui.history.push({ t: Date.now(), in: s.in || 0, out: s.out || 0,
-    in_bytes: s.in_bytes || 0, out_bytes: s.out_bytes || 0, traffic });
+    in_bytes: s.in_bytes || 0, out_bytes: s.out_bytes || 0, traffic, pairs });
   if (ui.history.length > HISTORY_LIMIT) ui.history.shift();
 }
 

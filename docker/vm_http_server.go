@@ -2,11 +2,11 @@ package main
 
 import (
 	"context"
-	"github.com/junjiewwang/kiri-link/docker/internal/dataplane"
-	"github.com/junjiewwang/kiri-link/docker/internal/dockerapi"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/junjiewwang/kiri-link/docker/internal/dataplane"
+	"github.com/junjiewwang/kiri-link/docker/internal/dockerapi"
 	"io"
 	"net"
 	"net/http"
@@ -67,10 +67,17 @@ func NewVMHTTPServer(reconciler *AutoReconciler, localIP string, port int, dataP
 		snapshot := func() Sample {
 			st := stats.Stats()
 			s := Sample{In: st.In, Out: st.Out, InBytes: st.InBytes, OutBytes: st.OutBytes,
-				Traffic: map[string]TrafficBytes{}}
-			if traffic, ok := stats.(interface{ Traffic() []dataplane.TrafficView }); ok {
+				Traffic: map[string]TrafficBytes{}, Pairs: map[string]TrafficBytes{}}
+			if traffic, ok := stats.(interface {
+				Traffic() []dataplane.TrafficView
+			}); ok {
 				for _, t := range traffic.Traffic() {
 					s.Traffic[t.Network] = TrafficBytes{In: t.InBytes, Out: t.OutBytes}
+				}
+			}
+			if gw, ok := gateway.(interface{ View() dataplane.GatewayView }); ok {
+				for _, p := range gw.View().Traffic {
+					s.Pairs[p.From+"->"+p.To] = TrafficBytes{In: p.InBytes, Out: p.OutBytes}
 				}
 			}
 			return s

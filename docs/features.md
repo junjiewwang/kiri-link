@@ -19,6 +19,9 @@
   指向隧道本机地址；`<容器名>.docker` 与 `<service>.<project>.docker`。
 - **跨网段互通**：`iptables A+B` 网段对 → 每个网桥的用户态网关，状态
   `untested/dropped/forwarded/rejected` 与 `-gateway-reprobe` 复测。
+  互通规则表格新增「速率」列：网关按目标网段累计的字节（双向合计）做成
+  微型 sparkline + 自动单位数值，hover 看放大图；口径写在表格下方，
+  不含内核直接转发的流量。
 - **期望状态控制面**：`kiri-link.conf` 的 `route`/`iptables`/`container-dns`
   行 → `{routes, iptables_pairs}` → VM 收敛，30 秒重推。
 - **Dashboard**：路由校验、容器清单、子网拓扑、网关状态（`:2521`，仅回环）。

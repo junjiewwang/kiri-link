@@ -5,6 +5,11 @@ see `CONTRIBUTING.md` for the release flow.
 
 ## Unreleased
 
+- Added subnet-pair traffic: the gateway's per-bridge byte counters (already
+  kept by destination prefix) are now exposed as `gateway.traffic` and sampled
+  into history under directional `pairs` keys. The existing iptables pair table
+  gains a rate column with a sparkline and hover chart, showing the sum of both
+  directions. Kernel-forwarded pairs are not counted.
 - The signal band's stacked in/out sparklines now share the chart tooltip's
   Y axis, so both views show the same relative amplitudes. Single-line table
   sparklines keep their own scale.

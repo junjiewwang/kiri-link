@@ -4,7 +4,7 @@
 import { ui, esc, badge, dash, table, emptyState, ipInPrefix, canonicalCIDR, sparkline } from './core.js';
 import {
   statusLabels, containerResolvable,   containerHostNetwork, containerOutsideOfRouting,
-  consistency, subnetOptions, SHORT_STATE, trafficSeries,
+  consistency, subnetOptions, SHORT_STATE, trafficSeries, pairKey, pairSeries,
 } from './model.js';
 import { input, panel, rosterEmpty, configRows, selectField } from './primitives.js';
 
@@ -192,10 +192,14 @@ export function renderConfig() {
   const pickedA = ui.forms.cfgIptA || '';
   const pickedB = ui.forms.cfgIptB || '';
   const iptables = configRows(rules,
-    ['Subnet A', 'Subnet B', '动作', '操作'],
+    ['Subnet A', 'Subnet B', '速率', '动作', '操作'],
     p => {
       const connected = p.action !== 'disconnect';
+      const k = pairKey(p.subnet_a, p.subnet_b);
       return `<tr><td>${esc(p.subnet_a)}</td><td>${esc(p.subnet_b)}</td>` +
+        `<td class="rate-cell" data-live-aria="${esc(`pair.${k}.tip`)}" aria-label="当前 — · 近 1 小时峰值 —">` +
+        sparkline(pairSeries(k), 56, 16, `pair.${k}`) +
+        `<span data-live="${esc(`pair.${k}.rate`)}">—</span></td>` +
         `<td>${connected ? badge('ok', '+ 双向互通') : badge('warn', '− 断开互通')}</td>` +
         `<td><button class="btn danger" data-act="del-iptables" data-a="${esc(p.subnet_a)}" data-b="${esc(p.subnet_b)}">删除</button></td></tr>`;
     }, 'pair-table') || rosterEmpty('暂无互通规则', '在上方选择两个子网并点 + 添加');
@@ -213,7 +217,8 @@ export function renderConfig() {
     `<button class="btn primary pair-add" data-act="add-iptables" title="添加 + 双向互通（A ↔ B）" aria-label="添加 + 双向互通">+</button>` +
     `<div class="pair-meta">${esc(pairMeta)}；点 + 添加双向互通。</div></div>`;
   const iptablesBody = `<div class="pair-kicker">+ 双向互通 / − 断开互通（netstack 网关不生效）</div>` +
-    topology(rules, options) + pairForm + iptables;
+    topology(rules, options) + pairForm + iptables +
+    `<div class="hint" style="margin-top:8px">速率 = 经网关转发的子网间流量（双向合计） · 15 秒平均 · 自动单位 · 不含内核转发流量</div>`;
   const raw = ui.rawOpen
     ? `<textarea data-field="cfgRaw" spellcheck="false">${esc(ui.raw ?? '')}</textarea>` +
       `<div class="row" style="margin-top:10px"><button class="btn primary" data-act="save-raw">保存配置文件</button>` +
