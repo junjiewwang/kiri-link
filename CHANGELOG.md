@@ -5,11 +5,10 @@ see `CONTRIBUTING.md` for the release flow.
 
 ## Unreleased
 
-- The chart tooltip now zooms instead of shrinking the data: its width follows
-  the hovered chart area (min 280px, capped by the viewport), the SVG viewBox
-  matches the CSS width 1:1 so axis text is not stretched, and it shows a
-  48-sample local window around the cursor with finer X ticks. Moving along the
-  sparkline re-centres the window without moving the tooltip.
+- The chart tooltip now shows the whole one-hour series in a wider view: its
+  width is 1.4x the hovered chart area (min 280px, capped by the viewport), and
+  the SVG viewBox matches the CSS width 1:1 so axis text is not stretched.
+  Nothing is sliced out of the data; the tooltip is centred under its anchor.
 - Chart tooltip point times now show only the sample's absolute clock; the
   derived "time since window start" offset was redundant with the X axis ticks.
 - VM history samples now land on wall-clock 15s boundaries (`:00/:15/:30/:45`),

@@ -1,14 +1,14 @@
 // The sparklines stay decorative; this module owns the only interactive chart:
-// a hoverable zoomed view with axes, ticks and a value under the cursor.
+// a wider, hoverable view with axes, ticks and a value under the cursor.
 // Events are delegated once, because patchLive never rebuilds the sparklines.
 import { esc, fmtRate, pointsOf } from './core.js';
 import { chartSeries } from './model.js';
 
 const H = 100, MIN_W = 280;
+// The tooltip may be wider than the chart it enlarges; only the viewport caps it.
+const ENLARGE = 1.4;
 const PAD = { left: 40, right: 8, top: 8, bottom: 18 };
 const IH = H - PAD.top - PAD.bottom;
-// A true zoom shows fewer samples, not just more pixels: 48 * 15s = 12 minutes.
-const ZOOM_POINTS = 48;
 const clamp = (lo, hi, v) => Math.max(lo, Math.min(hi, v));
 
 let tip = null;
@@ -35,22 +35,10 @@ function ensureTip() {
 // preserveAspectRatio="none" does not stretch the axis text.
 const plotW = W => W - PAD.left - PAD.right;
 
-function zoom(data, center) {
-  const n = data.times.length;
-  const half = Math.floor(ZOOM_POINTS / 2);
-  const start = clamp(0, Math.max(0, n - ZOOM_POINTS), center - half);
-  const end = Math.min(n, start + ZOOM_POINTS);
-  return {
-    ...data, start, zoomed: n > ZOOM_POINTS,
-    times: data.times.slice(start, end),
-    lines: data.lines.map(l => ({ ...l, series: l.series.slice(start, end) })),
-  };
-}
-
 function ticks(data, ceiling, W) {
   const IW = plotW(W);
   const span = Math.max(1, (data.times.at(-1) - data.times[0]) / 60000);
-  const step = span <= 3 ? 1 : span <= 12 ? 2 : span <= 30 ? 5 : 15;
+  const step = span <= 11 ? 5 : 15;
   const minutes = [];
   for (let m = Math.floor(span / step) * step; m >= 0; m -= step) minutes.push(m);
   const x = m => W - PAD.right - (m / span) * IW;
@@ -69,8 +57,7 @@ function frame(data, W, ceiling) {
   const lines = data.lines.map((l, idx) =>
     `<polyline class="chart-line ${l.cls}" points="${pointsOf(l.series, IW, IH, ceiling)}"/>` +
     `<circle class="chart-dot ${l.cls}" data-chart-dot="${idx}" r="2.5" hidden/>`).join('');
-  return `<div class="chart-head"><b>${esc(data.title)}</b><span>${esc(data.note)}</span>` +
-    `<span>${data.zoomed ? '局部放大' : '全部'} · ${data.times.length} 点 · 15 秒采样</span></div>` +
+  return `<div class="chart-head"><b>${esc(data.title)}</b><span>${esc(data.note)}</span></div>` +
     `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${ticks(data, ceiling, W)}` +
     `<g transform="translate(${PAD.left},${PAD.top})">` +
     `<line class="chart-cross" data-chart-cross x1="0" y1="0" x2="0" y2="${IH}" hidden/>${lines}</g></svg>` +
@@ -91,55 +78,34 @@ function place() {
 }
 
 function annotate(i) {
-  const view = current.view, step = plotW(current.W) / Math.max(1, view.times.length - 1);
+  const step = plotW(current.W) / Math.max(1, current.times.length - 1);
   const x = i * step;
   const cross = tip.querySelector('[data-chart-cross]');
   cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.hidden = false;
-  view.lines.forEach((l, idx) => {
+  current.lines.forEach((l, idx) => {
     const dot = tip.querySelector(`[data-chart-dot="${idx}"]`);
     dot.setAttribute('cx', x);
     dot.setAttribute('cy', IH - 2 - ((l.series[i] || 0) / current.ceiling) * (IH - 6));
     dot.hidden = false;
   });
-  tip.querySelector('[data-chart-time]').textContent = new Date(view.times[i]).toLocaleTimeString();
+  tip.querySelector('[data-chart-time]').textContent = new Date(current.times[i]).toLocaleTimeString();
   tip.querySelector('[data-chart-value]').textContent =
-    view.lines.map(l => `${l.label} ${fmtRate(l.series[i] || 0).text}`).join(' · ');
+    current.lines.map(l => `${l.label} ${fmtRate(l.series[i] || 0).text}`).join(' · ');
 }
 
-// Rebuilding only the frame keeps the tooltip's position stable while the
-// cursor walks along the sparkline; place() is deliberately not called again.
-function applyView(center) {
-  const view = zoom(current.full, center);
-  current.center = center;
-  current.view = view;
-  current.ceiling = Math.max(1, ...view.lines.flatMap(l => l.series.filter(Number.isFinite)));
-  tip.innerHTML = frame(view, current.W, current.ceiling);
-  annotate(clamp(0, view.times.length - 1, center - view.start));
-}
-
-function centerAt(e) {
-  const r = current.spark.getBoundingClientRect();
-  if (!r.width) return Math.floor((current.full.times.length - 1) / 2);
-  return Math.round(clamp(0, 1, (e.clientX - r.left) / r.width) * (current.full.times.length - 1));
-}
-
-function recenter(e) {
-  const c = centerAt(e);
-  if (c !== current.center) applyView(c);
-}
-
-function show(key, el, e) {
+function show(key, el) {
   const data = chartSeries(key);
   if (!data || data.times.length < 2) return;
   anchorEl = el.closest('.rate-cell, .spark-stack') || el.parentElement;
   const t = ensureTip();
   const maxW = innerWidth - 16;
-  t.style.width = `${Math.round(clamp(Math.min(MIN_W, maxW), maxW, anchorEl.getBoundingClientRect().width))}px`;
+  const anchorW = anchorEl.getBoundingClientRect().width;
+  t.style.width = `${Math.round(clamp(Math.min(MIN_W, maxW), maxW, anchorW * ENLARGE))}px`;
   t.hidden = false;
   const cs = getComputedStyle(t);
   const W = Math.round(t.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
-  current = { key, full: data, spark: el, W, center: -1, view: null, ceiling: 1 };
-  applyView(centerAt(e));
+  current = { key, ...data, W, ceiling: Math.max(1, ...data.lines.flatMap(l => l.series.filter(Number.isFinite))) };
+  t.innerHTML = frame(current, W, current.ceiling);
   place();
   anchorEl?.setAttribute('aria-describedby', t.id);
 }
@@ -151,7 +117,7 @@ function move(e) {
   if (!r.width) return;
   const IW = plotW(current.W);
   const vx = ((e.clientX - r.left) / r.width) * current.W;
-  const n = current.view.times.length;
+  const n = current.times.length;
   const step = IW / Math.max(1, n - 1);
   annotate(clamp(0, n - 1, Math.round(clamp(0, IW, vx - PAD.left) / step)));
 }
@@ -176,8 +142,8 @@ export function initChartTooltip() {
     const el = box.querySelector('[data-live-points]');
     if (!el) return;
     clearTimeout(hideTimer);
-    if (current && tip && !tip.hidden && current.key === el.dataset.livePoints) return recenter(e);
-    show(el.dataset.livePoints, el, e);
+    if (current && tip && !tip.hidden && current.key === el.dataset.livePoints) return;
+    show(el.dataset.livePoints, el);
   });
   document.addEventListener('mouseout', e => {
     const box = boxOf(e);
@@ -193,7 +159,6 @@ export function initChartTooltip() {
       move(e);
     } else if (boxOf(e)) {
       clearTimeout(hideTimer);
-      recenter(e);
     }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });

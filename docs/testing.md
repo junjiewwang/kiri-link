@@ -87,18 +87,18 @@ ES 模块验证序列、共享坐标与 `fmtRate()` 刻度。`chart.js` 的事�
 上委托一次（`patchLive` 不重建小图），浮层有 `role="tooltip"` 与
 `aria-describedby`，Escape 可关闭。
 
-- 浮层宽度按锚点自适应：`clamp(min(280, innerWidth-16), innerWidth-16,
-  锚点宽度)`；`viewBox` 的宽 = `.chart-svg` 的 CSS 宽（用户坐标 = CSS px），
-  所以 `preserveAspectRatio="none"` 不会把 `.chart-axis` 文字横向拉伸。
-  高度固定 `H=100`，鼠标坐标按 `getBoundingClientRect()` 换算，不直接用 `offsetX`。
-- 真·zoom：`ZOOM_POINTS=48`（48×15s≈12 分钟），`zoom()` 以光标在原小图上的
-  比例位置为中心切片；`ui.history` 仍由 `chartSeries()` 唯一提供，不新增数据形状。
+- 浮层宽度按锚点放大：`clamp(min(280, innerWidth-16), innerWidth-16,
+  锚点宽 × 1.4)`，允许比原小图更宽；`viewBox` 的宽 = `.chart-svg` 的 CSS 宽
+  （用户坐标 = CSS px），所以 `preserveAspectRatio="none"` 不会把 `.chart-axis`
+  文字横向拉伸。高度固定 `H=100`，鼠标坐标按 `getBoundingClientRect()` 换算，
+  不直接用 `offsetX`。
+- 全量序列：`chartSeries()` 给出的 `times` / `lines` 原样交给 `pointsOf()`，
+  不做切片、不设局部窗口，`ceiling` 用整段峰值。
   `place()` 按锚点居中并用 `getBoundingClientRect()` 的亚像素高度 clamp，
-  translate 用 `Math.floor` 避免半像素越界。锚点内 `mousemove` 只重算帧、
-  不重新定位（`applyView()`），`annotate()` 是十字线/高亮点/读数的唯一写入处。
-- Y 轴 0 / 半程 / 峰值三段（自动单位，按局部窗口取峰值）；X 轴步长按局部跨度
-  自适应（`<=3m` 用 1m、`<=12m` 用 2m、`<=30m` 用 5m、更长按 15m），
-  12 分钟窗口得到 `-10m … now`。
+  translate 用 `Math.floor` 避免半像素越界；`annotate()` 是十字线/高亮点/
+  读数的唯一写入处，锚点内 `mousemove` 只清隐藏定时器、不重算帧。
+- Y 轴 0 / 半程 / 峰值三段（自动单位）；X 轴步长按跨度自适应
+  （1 小时窗口 15 分钟刻度、老镜像 10 分钟窗口 5 分钟刻度）。
 - hover 命中范围是 HTML 容器（`.rate-cell` / `.spark-stack`），不是细描边的
   polyline；单元格内移动用 `box.contains(relatedTarget)` 避免反复弹。
 - 速率单元格用 `data-live-aria` 写 `aria-label`，不再有原生 `title` 与浮层叠加。
@@ -109,8 +109,9 @@ ES 模块验证序列、共享坐标与 `fmtRate()` 刻度。`chart.js` 的事�
 - 验证：hover 表格单元格任意位置与信号带图表区域都弹出浮层；`mousemove`
   后十字线、高亮点与「时间 + 各线速率」文本更新；轮询时浮层不重绑；窄屏不出界。
   CDP 断言两类锚点的 `viewBox` 与 `.chart-svg` CSS 宽一致、`.chart-line` 各有
-  48 个点、浮层矩形完全在视口内；沿锚点移动后中心时刻与 points 都变化；
-  在浮层 SVG 上逐像素移动可命中全部 48 个时钟，且都能在 `ui.history` 找到。
+  与 `ui.history` 相同的样本数（满窗 240）、浮层矩形完全在视口内；
+  沿锚点移动后 points 不变；在浮层 SVG 上逐像素移动可命中全部 240 个时钟，
+  且都能在 `ui.history` 找到。
 
 ## 采样时钟相位的检查（2026-12-15）
 
