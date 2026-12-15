@@ -91,13 +91,16 @@ ES 模块验证序列、共享坐标与 `fmtRate()` 刻度。`chart.js` 的事�
   `getBoundingClientRect()` 换算，不直接用 `offsetX`。
 - Y 轴 0 / 半程 / 峰值三段（自动单位），X 轴按窗口自适应（1 小时 15 分钟
   刻度、老镜像 10 分钟窗口 5 分钟刻度）。
-- 验证：hover 表格小图与信号带曲线都弹出浮层；`mousemove` 后十字线、高亮点
-  与「时间 + 各线速率」文本更新；轮询时浮层不重绑；窄屏不出界。
+- hover 命中范围是 HTML 容器（`.rate-cell` / `.spark-stack`），不是细描边的
+  polyline；单元格内移动用 `box.contains(relatedTarget)` 避免反复弹。
+- 速率单元格用 `data-live-aria` 写 `aria-label`，不再有原生 `title` 与浮层叠加。
+- 验证：hover 表格单元格任意位置与信号带图表区域都弹出浮层；`mousemove`
+  后十字线、高亮点与「时间 + 各线速率」文本更新；轮询时浮层不重绑；窄屏不出界。
 
 ## 多 sparkline 与信号带流量格的检查（2026-12-14）
 
 `core.js` 的 `pointsOf()`、`sparkline(values, w, h, key)`、`patchLive()` 的多
-`data-live-points` / `data-live-title` 分支，以及 `model.js` 的 `rateSeries()`
+`data-live-points` / `data-live-aria` 分支，以及 `model.js` 的 `rateSeries()`
 可用 Node 直接导入 ES 模块验证：坐标字符串、key 化 SVG、mock DOM 上的补丁、
 `trafficSeries()` 序列与 hover 文本（`当前 … · 近 1 小时峰值 …`）。
 `sampleRates()`/`outRates()`/`trafficSeries()` 共用 `rateSeries()`，不重复差分逻辑。

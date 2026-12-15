@@ -17,6 +17,9 @@ see `CONTRIBUTING.md` for the release flow.
   (`/api/dataplane/history`), so rate charts survive a page reload, work with
   no dashboard open and are shared by clients; the browser falls back to its
   in-memory window on older images. A container replacement clears the file.
+- The chart tooltip opens from anywhere in the rate cell or signal-band chart
+  area (not just the thin curve), and the rate cell now exposes its value via
+  `aria-label` instead of a competing native tooltip.
 - Hovering any rate sparkline opens an enlarged chart tooltip with time/rate
   axes, ticks and the value of the nearest sample under the cursor; the signal
   band's in/out lines share one comparable Y axis.

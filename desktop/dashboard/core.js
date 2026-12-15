@@ -144,7 +144,7 @@ function stripVolatile(v) {
 export function normalized(data) { return stable(stripVolatile(data)); }
 
 // patchLive is the "no perceptible refresh" path: it writes only changed text
-// nodes (and the sparkline's points), never innerHTML, so no animation replays
+// nodes, aria labels and chart points, never innerHTML, so no animation replays
 // and no focus, caret or scroll position is lost.
 export function patchLive(values, root = document) {
   root.querySelectorAll('[data-live]').forEach(el => {
@@ -157,9 +157,9 @@ export function patchLive(values, root = document) {
     const pts = values.sparkPoints?.[el.dataset.livePoints];
     if (pts !== undefined && el.getAttribute('points') !== pts) el.setAttribute('points', pts);
   });
-  root.querySelectorAll('[data-live-title]').forEach(el => {
-    const v = values[el.dataset.liveTitle];
-    if (v !== undefined && el.getAttribute('title') !== String(v)) el.setAttribute('title', String(v));
+  root.querySelectorAll('[data-live-aria]').forEach(el => {
+    const v = values[el.dataset.liveAria];
+    if (v !== undefined && el.getAttribute('aria-label') !== String(v)) el.setAttribute('aria-label', String(v));
   });
 }
 

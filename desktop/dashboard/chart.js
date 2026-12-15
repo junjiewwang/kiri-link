@@ -117,15 +117,22 @@ function hide() {
 export function initChartTooltip() {
   if (initialized) return;
   initialized = true;
+  // The sparkline's polyline only paints a thin stroke, so hit-testing the
+  // HTML box instead: any part of the cell / signal-band chart area opens it.
+  const boxOf = e => e.target.closest?.('.rate-cell, .spark-stack');
   document.addEventListener('mouseover', e => {
-    const el = e.target.closest?.('[data-live-points]');
+    const box = boxOf(e);
+    if (!box) return;
+    const el = box.querySelector('[data-live-points]');
     if (!el) return;
     clearTimeout(hideTimer);
     show(el.dataset.livePoints, el);
   });
   document.addEventListener('mouseout', e => {
-    if (!e.target.closest?.('[data-live-points]')) return;
+    const box = boxOf(e);
+    if (!box) return;
     if (e.relatedTarget?.closest?.('.chart-tooltip')) return;
+    if (box.contains(e.relatedTarget)) return;
     scheduleHide();
   });
   document.addEventListener('mousemove', e => {
@@ -133,6 +140,8 @@ export function initChartTooltip() {
     if (e.target.closest?.('.chart-tooltip')) {
       clearTimeout(hideTimer);
       move(e);
+    } else if (boxOf(e)) {
+      clearTimeout(hideTimer);
     }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
