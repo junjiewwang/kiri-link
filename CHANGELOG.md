@@ -5,9 +5,8 @@ see `CONTRIBUTING.md` for the release flow.
 
 ## Unreleased
 
-- Chart tooltip point offsets now auto-scale from seconds to minutes: `0s / 15s /
-  45s / 1m / 1m15s / 59m45s` instead of a bare `3585秒`, while keeping the
-  absolute clock beside it.
+- Chart tooltip point times now show only the sample's absolute clock; the
+  derived "time since window start" offset was redundant with the X axis ticks.
 - VM history samples now land on wall-clock 15s boundaries (`:00/:15/:30/:45`),
   so chart tooltip point times show regular clock values. The sampling timer is
   re-armed from `time.Now()` every round to avoid phase drift; a freshly replaced
@@ -24,8 +23,8 @@ see `CONTRIBUTING.md` for the release flow.
   (`/api/dataplane/history`), so rate charts survive a page reload, work with
   no dashboard open and are shared by clients; the browser falls back to its
   in-memory window on older images. A container replacement clears the file.
-- Chart tooltip point times now show a regular 15-second offset from the window
-  start plus the absolute clock, instead of a rounded "minutes ago" value.
+- Chart tooltip point times now show the sample's absolute clock time, instead
+  of a rounded "minutes ago" value.
 - The chart tooltip opens from anywhere in the rate cell or signal-band chart
   area (not just the thin curve), and the rate cell now exposes its value via
   `aria-label` instead of a competing native tooltip.

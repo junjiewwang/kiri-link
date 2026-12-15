@@ -83,9 +83,7 @@ bash deploy/deploy-kiri.sh --status
 
 `model.js` 的 `chartSeries(key)` 是 key → 序列/标签/时间轴的唯一映射，
 `core.js` 的 `pointsOf(values, w, h, ceiling)` 支持共享 Y 轴；可用 Node 导入
-ES 模块验证序列、共享坐标与 `fmtRate()` 刻度；`fmtDuration(sec)` 同样是
-`core.js` 的纯函数，可用 Node 导入跑映射表（0/15/30/45/59/60/75/165/3585…
-及 null/NaN/Infinity/负数/小数）。`chart.js` 的事件在 document
+ES 模块验证序列、共享坐标与 `fmtRate()` 刻度。`chart.js` 的事件在 document
 上委托一次（`patchLive` 不重建小图），浮层有 `role="tooltip"` 与
 `aria-describedby`，Escape 可关闭。
 
@@ -96,12 +94,10 @@ ES 模块验证序列、共享坐标与 `fmtRate()` 刻度；`fmtDuration(sec)` 
 - hover 命中范围是 HTML 容器（`.rate-cell` / `.spark-stack`），不是细描边的
   polyline；单元格内移动用 `box.contains(relatedTarget)` 避免反复弹。
 - 速率单元格用 `data-live-aria` 写 `aria-label`，不再有原生 `title` 与浮层叠加。
-- 曲线点时间是「距窗口起点的 15 秒网格时长 + `HH:MM:SS`」
-  （`chart.js` 的 `SAMPLE_MS=15000` 配合 `core.js` 的 `fmtDuration()`），
-  不再有四舍五入的 `-Xm`；时长自动换算单位：`<60s` 出 `Xs`，`>=60s` 出
-  `Xm` 或 `XmYs`（零秒省略），满 1 小时窗口最长 `59m45s`。
-  序号按真实时间差归整，采样空洞会体现为跳号；浏览器内采样兜底时
-  `SAMPLE_MS` 归整仍保证落在 15 秒网格上。
+- 曲线点时间只显示样本的绝对时钟 `HH:MM:SS`；后端采样对齐到
+  `:00/:15/:30/:45`，X 轴另给「距现在多久」的 `-Xm … now` 刻度。
+  不再有四舍五入的 `-Xm` 点值，也不再有「距窗口起点」的时长序号——
+  它与 X 轴刻度互补（`offset + ago = 窗口跨度`），方向相反且重复。
 - 验证：hover 表格单元格任意位置与信号带图表区域都弹出浮层；`mousemove`
   后十字线、高亮点与「时间 + 各线速率」文本更新；轮询时浮层不重绑；窄屏不出界。
 
@@ -117,8 +113,8 @@ ES 模块验证序列、共享坐标与 `fmtRate()` 刻度；`fmtDuration(sec)` 
   按落地时刻所在边界打戳，不会与恢复的历史样本产生相同 `t`（`rateSeries()` /
   `rate()` / `trafficRates()` 的 `dt` 才不会为 0）。
 - 曲线点时间验收：hover 表格单元格后 `mousemove`，`[data-chart-time]` 匹配
-  `^(\d+m)?(\d+s)? · HH:MM:(00|15|30|45)$`（如 `0s · 13:04:00`、
-  `1m15s · 13:05:15`），且 `HH:MM:SS` 的秒数为 00/15/30/45。
+  `^HH:MM:(00|15|30|45)$`（如 `13:10:45`），不含时长序号、不含 `-Xm`；
+  同时与 `ui.history[i].t` 的本地时间一致。
 - 新替换的容器在第一个边界前（≤15 秒）没有样本，此时前端用浏览器内采样兜底，
   下一次轮询切回 VM 数组；`docker restart` 保留可写层历史，不受影响。
 
