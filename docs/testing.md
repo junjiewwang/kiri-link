@@ -94,6 +94,9 @@ ES 模块验证序列、共享坐标与 `fmtRate()` 刻度。`chart.js` 的事�
 - hover 命中范围是 HTML 容器（`.rate-cell` / `.spark-stack`），不是细描边的
   polyline；单元格内移动用 `box.contains(relatedTarget)` 避免反复弹。
 - 速率单元格用 `data-live-aria` 写 `aria-label`，不再有原生 `title` 与浮层叠加。
+- 曲线点时间是「距窗口起点的 15 秒网格序号 + `HH:MM:SS`」
+  （`chart.js` 的 `SAMPLE_MS=15000`），不再有四舍五入的 `-Xm`；
+  序号按真实时间差归整，采样空洞会体现为跳号。
 - 验证：hover 表格单元格任意位置与信号带图表区域都弹出浮层；`mousemove`
   后十字线、高亮点与「时间 + 各线速率」文本更新；轮询时浮层不重绑；窄屏不出界。
 

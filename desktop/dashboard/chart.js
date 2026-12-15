@@ -9,6 +9,9 @@ const PAD = { left: 40, right: 8, top: 8, bottom: 18 };
 const IW = W - PAD.left - PAD.right;
 const IH = H - PAD.top - PAD.bottom;
 const clamp = (lo, hi, v) => Math.max(lo, Math.min(hi, v));
+// The VM samples every 15s (HistoryInterval); the browser's fallback polls at
+// the same rate, so a point's time snaps to this grid.
+const SAMPLE_MS = 15000;
 
 let tip = null;
 let current = null;
@@ -98,10 +101,10 @@ function move(e) {
     dot.setAttribute('cy', IH - 2 - (v / current.ceiling) * (IH - 6));
     dot.hidden = false;
   });
-  const t = current.times[i], last = current.times.at(-1);
-  const ago = Math.round((last - t) / 60000);
+  const t = current.times[i];
+  const offset = Math.round((t - current.times[0]) / SAMPLE_MS) * (SAMPLE_MS / 1000);
   tip.querySelector('[data-chart-time]').textContent =
-    `${new Date(t).toLocaleTimeString()}${ago ? ` · -${ago}m` : ' · now'}`;
+    `${offset}秒 · ${new Date(t).toLocaleTimeString()}`;
   tip.querySelector('[data-chart-value]').textContent =
     current.lines.map(l => `${l.label} ${fmtRate(l.series[i] || 0).text}`).join(' · ');
 }

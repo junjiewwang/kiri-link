@@ -17,6 +17,8 @@ see `CONTRIBUTING.md` for the release flow.
   (`/api/dataplane/history`), so rate charts survive a page reload, work with
   no dashboard open and are shared by clients; the browser falls back to its
   in-memory window on older images. A container replacement clears the file.
+- Chart tooltip point times now show a regular 15-second offset from the window
+  start plus the absolute clock, instead of a rounded "minutes ago" value.
 - The chart tooltip opens from anywhere in the rate cell or signal-band chart
   area (not just the thin curve), and the rate cell now exposes its value via
   `aria-label` instead of a competing native tooltip.
