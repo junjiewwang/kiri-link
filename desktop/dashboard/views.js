@@ -1,10 +1,10 @@
 // Tab views: data in, HTML string out. Every interpolation of data goes through
 // esc(); only these literals are markup. Values that change on every poll carry
 // data-live keys so app.js can patch text instead of rebuilding the DOM.
-import { ui, esc, badge, dash, table, emptyState, ipInPrefix, canonicalCIDR } from './core.js';
+import { ui, esc, badge, dash, table, emptyState, ipInPrefix, canonicalCIDR, sparkline } from './core.js';
 import {
   statusLabels, containerResolvable,   containerHostNetwork, containerOutsideOfRouting,
-  consistency, subnetOptions, SHORT_STATE,
+  consistency, subnetOptions, SHORT_STATE, trafficSeries,
 } from './model.js';
 import { input, panel, rosterEmpty, configRows, selectField } from './primitives.js';
 
@@ -169,10 +169,13 @@ export function renderConfig() {
     r => {
       const sys = cons.sys.get(String(r.network).trim()) || 'missing';
       const live = cons.prefixes.includes(String(r.network).trim());
+      const key = `traffic.${canonicalCIDR(r.network)}`;
       return `<tr><td>${esc(r.network)}</td><td>${r.expose ? badge('ok', 'expose') : dash('')}</td>` +
         `<td>${badge(sys, statusLabels[sys] || sys)}</td>` +
         `<td>${live ? badge('ok', '已生效') : badge('warn', '待收敛')}</td>` +
-        `<td data-live="traffic.${esc(canonicalCIDR(r.network))}">—</td>` +
+        `<td class="rate-cell" data-live-title="${esc(`${key}.tip`)}" title="当前 — · 近 10 分钟峰值 —">` +
+        sparkline(trafficSeries(canonicalCIDR(r.network)), 56, 16, key) +
+        `<span data-live="${esc(key)}">—</span></td>` +
         `<td><button class="btn danger" data-act="del-route" data-network="${esc(r.network)}">删除</button></td></tr>`;
     }) || emptyState('暂无路由配置');
   const routesBody = `<div class="consistency"><div class="row">` +

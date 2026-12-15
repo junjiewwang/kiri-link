@@ -13,6 +13,10 @@ see `CONTRIBUTING.md` for the release flow.
   local build, reusing the container config and rollback tag.
 - Topology edges no longer carry text labels: state is read from colour and
   line style, with the short labels kept in the legend, tooltips and `sr-only`.
+- The Route Management rate column now carries a tiny per-network sparkline
+  with a hover value, and the signal band's two traffic cells became one with
+  symmetric in/out numbers and a two-line sparkline; sparkline coordinates are
+  patched by key so many charts share one mechanism.
 - Added per-network byte rates: the VM counts bytes by allowed prefix and
   exposes them in `/api/dataplane/status`; the dashboard shows a 15-second
   average with automatic B/kB/MB/GB units as a column of the existing Route

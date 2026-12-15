@@ -64,6 +64,20 @@ bash deploy/deploy-kiri.sh --status
   没有重复列表；子网互通拓扑右侧与图例恢复原样，口径是表格下方一行小字。
   真实流量后对应行显示非零速率，停手一个 15 秒周期归零。
 
+## 多 sparkline 与信号带流量格的检查（2026-12-14）
+
+`core.js` 的 `pointsOf()`、`sparkline(values, w, h, key)`、`patchLive()` 的多
+`data-live-points` / `data-live-title` 分支，以及 `model.js` 的 `rateSeries()`
+可用 Node 直接导入 ES 模块验证：坐标字符串、key 化 SVG、mock DOM 上的补丁、
+`trafficSeries()` 序列与 hover 文本（`当前 … · 近 10 分钟峰值 …`）。
+`sampleRates()`/`outRates()`/`trafficSeries()` 共用 `rateSeries()`，不重复差分逻辑。
+
+- 表格 9 行各一个 `56×16` 小图，按 key 随轮询更新；无数据行是底线 + `—`。
+- 信号带从 5 格变 4 格：入/出站 20px 对称数值 + 叠放双线
+  （IN `--signal`、OUT `--caution`）+ 一行口径；重复的「累计包」已删
+  （诊断面板「链路剖面」已有）。
+- 1180px 断点 2 列时流量格不再与速率格拆开。
+
 ## 拓扑图无文字边标签的验收（2026-12-13）
 
 - 改动只在 `desktop/dashboard/topology.js` 的 `styleOf()` 与 `views.js` 的图例；

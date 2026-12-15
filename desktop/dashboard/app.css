@@ -130,7 +130,7 @@ body::before {
 
 /* 信号带：大号等宽数字 + 迷你速率图，不是等宽卡片网格 */
 .signal {
-  display: grid; grid-template-columns: minmax(230px, 1.15fr) repeat(3, minmax(120px, .8fr)) minmax(140px, 1fr);
+  display: grid; grid-template-columns: minmax(230px, 1.15fr) repeat(2, minmax(120px, .8fr)) minmax(240px, 1.4fr);
   gap: 0; border: 1px solid var(--line); border-radius: var(--radius);
   background: var(--surface); overflow: hidden;
 }
@@ -148,6 +148,15 @@ body::before {
 .spark { width: 100%; height: 42px; margin-top: 6px; display: block; }
 .spark line { stroke: var(--line); stroke-width: 1; }
 .spark polyline { fill: none; stroke: var(--signal); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.signal-flow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; margin-top: 8px; }
+.signal-flow .signal-mono { margin-top: 0; font-size: 10px; }
+.signal-flow b { display: block; font-family: var(--font-data); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.spark-stack { position: relative; height: 42px; margin-top: 6px; }
+.spark-stack .spark { position: absolute; inset: 0; margin-top: 0; }
+.spark-stack .spark:nth-child(2) polyline { stroke: var(--caution); }
+.rate-cell { white-space: nowrap; }
+.rate-cell .spark { width: 56px; height: 16px; display: inline-block; vertical-align: middle; margin: 0 6px 0 0; }
+.rate-cell span { color: var(--text-dim); font-variant-numeric: tabular-nums; }
 
 .workspace {
   min-height: 0; overflow: hidden;

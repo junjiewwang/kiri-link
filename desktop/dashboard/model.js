@@ -1,6 +1,6 @@
 // Derived state. Every view reads the same selectors, so a figure has one
 // definition and one meaning; nothing here writes to the DOM.
-import { ui, fmt, rate, sparkline, fmtRate } from './core.js';
+import { ui, fmt, rate, pointsOf, fmtRate } from './core.js';
 
 export const statusLabels = {
   ok: 'OK', missing: 'MISSING', conflict: 'CONFLICT', wrong_gw: 'WRONG GW', extra: 'EXTRA',
@@ -46,12 +46,21 @@ function activeSessions(stats) {
   };
 }
 
-export function sampleRates() {
+// rateSeries differentiates any cumulative counter in the sample history.
+export function rateSeries(pick) {
   return ui.history.map((h, i) => {
     if (i === 0) return 0;
     const dt = (h.t - ui.history[i - 1].t) / 1000;
-    return dt > 0 ? Math.max(0, ((h.in_bytes || 0) - (ui.history[i - 1].in_bytes || 0)) / dt) : 0;
+    return dt > 0 ? Math.max(0, (pick(h) - pick(ui.history[i - 1])) / dt) : 0;
   });
+}
+export function sampleRates() { return rateSeries(h => h.in_bytes || 0); }
+export function outRates() { return rateSeries(h => h.out_bytes || 0); }
+
+// One network's rate series: in and out are summed, as the table shows one
+// bidirectional figure.
+export function trafficSeries(net) {
+  return rateSeries(h => (h.traffic?.[net]?.in || 0) + (h.traffic?.[net]?.out || 0));
 }
 
 // Formatting keeps the last unit per figure so unit changes do not flicker.
@@ -90,7 +99,6 @@ export function liveValues() {
   const dns = ui.dns || {};
   const active = activeSessions(s);
   const inRate = rate('in_bytes'), outRate = rate('out_bytes');
-  const points = /points="([^"]*)"/.exec(sparkline(sampleRates()))?.[1] || '';
   const cons = consistency();
   return {
     'dp.name': dp.dataplane || 'unknown',
@@ -102,7 +110,7 @@ export function liveValues() {
     'udp.active': active.udp,
     'udp.cum': `累计 ${fmt(s.udp_sessions)} / 关闭 ${fmt(s.udp_closed)}`,
     'rate.in': formatted(inRate, 'rate.in'),
-    'rate.out': `出 ${formatted(outRate, 'rate.out')} · 累计包 ${fmt(s.in)}/${fmt(s.out)}`,
+    'rate.out': formatted(outRate, 'rate.out'),
     'flow.in': fmt(s.in), 'flow.dropped': fmt(s.dropped), 'flow.denied': fmt(s.denied),
     'flow.echo': fmt(s.echo_relayed), 'flow.dial': fmt(s.dial_errors), 'flow.out': fmt(s.out),
     'cap.dataplane': dp.dataplane || 'unknown',
@@ -120,7 +128,15 @@ export function liveValues() {
     'health.dp': dp.dataplane || 'unknown',
     'health.vm': ui.vm?.vm_reachable ? 'VM 在线' : 'VM 离线',
     'health.pending': cons.aligned ? '策略已收敛' : `待收敛 ${cons.missing.length + cons.extra.length}`,
-    sparkPoints: points,
-    ...Object.fromEntries(Object.entries(trafficRates()).map(([net, text]) => [`traffic.${net}`, text])),
+    sparkPoints: {
+      'global.in': pointsOf(sampleRates(), 160, 42),
+      'global.out': pointsOf(outRates(), 160, 42),
+      ...Object.fromEntries((dp.traffic || []).map(t =>
+        [`traffic.${t.network}`, pointsOf(trafficSeries(t.network), 56, 16)])),
+    },
+    ...Object.fromEntries(Object.entries(trafficRates()).flatMap(([net, text]) => [
+      [`traffic.${net}`, text],
+      [`traffic.${net}.tip`, `当前 ${text} · 近 10 分钟峰值 ${fmtRate(Math.max(0, ...trafficSeries(net))).text}`],
+    ])),
   };
 }

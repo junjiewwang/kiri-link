@@ -103,14 +103,22 @@ export function fmtRate(bps, prevUnit) {
   return { text: `${value.toFixed(digits)} ${RATE_UNITS[idx]}`, unit: RATE_UNITS[idx] };
 }
 
-// sparkline draws the recent in/out rate; all coordinates are derived numbers.
-export function sparkline(values, width = 160, height = 42) {
+// pointsOf is the derived coordinates of one rate series, shared by the
+// markup renderer and patchLive so no SVG parsing is needed.
+export function pointsOf(values, width = 160, height = 42) {
   const pts = values.filter(v => Number.isFinite(v));
-  if (pts.length < 2)   return `<svg class="spark" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="${height - 1}" x2="${width}" y2="${height - 1}"/><polyline data-live-points points=""/></svg>`;
+  if (pts.length < 2) return '';
   const max = Math.max(1, ...pts);
   const step = width / (pts.length - 1);
-  const coords = pts.map((v, i) => `${(i * step).toFixed(1)},${(height - 2 - (v / max) * (height - 6)).toFixed(1)}`).join(' ');
-  return `<svg class="spark" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="${height - 1}" x2="${width}" y2="${height - 1}"/><polyline data-live-points points="${coords}"/></svg>`;
+  return pts.map((v, i) => `${(i * step).toFixed(1)},${(height - 2 - (v / max) * (height - 6)).toFixed(1)}`).join(' ');
+}
+
+// sparkline draws one rate series. key names the live coordinate slot, so many
+// sparklines can be patched independently from one values object.
+export function sparkline(values, width = 160, height = 42, key = '') {
+  return `<svg class="spark" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">` +
+    `<line x1="0" y1="${height - 1}" x2="${width}" y2="${height - 1}"/>` +
+    `<polyline data-live-points="${esc(key)}" points="${pointsOf(values, width, height)}"/></svg>`;
 }
 
 // stable is a key-sorted serialization, so two identical responses compare
@@ -143,10 +151,14 @@ export function patchLive(values, root = document) {
     const s = String(v);
     if (el.textContent !== s) el.textContent = s;
   });
-  const line = root.querySelector('[data-live-points]');
-  if (line && values.sparkPoints !== undefined && line.getAttribute('points') !== values.sparkPoints) {
-    line.setAttribute('points', values.sparkPoints);
-  }
+  root.querySelectorAll('[data-live-points]').forEach(el => {
+    const pts = values.sparkPoints?.[el.dataset.livePoints];
+    if (pts !== undefined && el.getAttribute('points') !== pts) el.setAttribute('points', pts);
+  });
+  root.querySelectorAll('[data-live-title]').forEach(el => {
+    const v = values[el.dataset.liveTitle];
+    if (v !== undefined && el.getAttribute('title') !== String(v)) el.setAttribute('title', String(v));
+  });
 }
 
 // CIDR helpers shared by the views (topology/options) and app.js (form checks).

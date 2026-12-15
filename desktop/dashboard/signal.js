@@ -2,7 +2,7 @@
 // It is tab-independent by design: the data plane identity is app-wide.
 import { ui, esc, sparkline } from './core.js';
 import { signalCell } from './primitives.js';
-import { liveValues, sampleRates } from './model.js';
+import { liveValues, sampleRates, outRates } from './model.js';
 
 export function signal() {
   const v = liveValues();
@@ -17,8 +17,11 @@ export function signal() {
       `<div class="signal-mono" data-live="tcp.cum">${esc(v['tcp.cum'])}</div>`),
     signalCell('活跃 UDP 会话', `<div class="signal-num" data-live="udp.active">${esc(v['udp.active'])}</div>` +
       `<div class="signal-mono" data-live="udp.cum">${esc(v['udp.cum'])}</div>`),
-    signalCell('入站 / 出站速率', `<div class="signal-num" data-live="rate.in">${esc(v['rate.in'])}</div>` +
-      `<div class="signal-mono" data-live="rate.out">${esc(v['rate.out'])}</div>`),
-    signalCell('IN / 15S 采样', sparkline(sampleRates()) + `<div class="signal-mono">累计差值算速率，刷新页面后重新采样</div>`),
+    signalCell('流量 / 15S 采样', `<div class="signal-flow">` +
+      `<div><span class="signal-mono">入 IN</span><b data-live="rate.in">${esc(v['rate.in'])}</b></div>` +
+      `<div><span class="signal-mono">出 OUT</span><b data-live="rate.out">${esc(v['rate.out'])}</b></div></div>` +
+      `<div class="spark-stack">${sparkline(sampleRates(), 160, 42, 'global.in')}` +
+      `${sparkline(outRates(), 160, 42, 'global.out')}</div>` +
+      `<div class="signal-mono">15 秒平均 · 累计差值算速率，刷新页面后重新采样</div>`),
   ].join('');
 }
