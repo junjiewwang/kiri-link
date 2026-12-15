@@ -114,13 +114,13 @@ export function pointsOf(values, width = 160, height = 42, ceiling) {
   return pts.map((v, i) => `${(i * step).toFixed(1)},${(height - 2 - (v / max) * (height - 6)).toFixed(1)}`).join(' ');
 }
 
-// A shared ceiling lets several lines be drawn on one comparable Y axis.
-// sparkline draws one rate series. key names the live coordinate slot, so many
-// sparklines can be patched independently from one values object.
-export function sparkline(values, width = 160, height = 42, key = '') {
+// A shared ceiling lets several lines be drawn on one comparable Y axis; pass
+// it for the signal band's stacked lines. key names the live coordinate slot,
+// so many sparklines can be patched independently from one values object.
+export function sparkline(values, width = 160, height = 42, key = '', ceiling) {
   return `<svg class="spark" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">` +
     `<line x1="0" y1="${height - 1}" x2="${width}" y2="${height - 1}"/>` +
-    `<polyline data-live-points="${esc(key)}" points="${pointsOf(values, width, height)}"/></svg>`;
+    `<polyline data-live-points="${esc(key)}" points="${pointsOf(values, width, height, ceiling)}"/></svg>`;
 }
 
 // stable is a key-sorted serialization, so two identical responses compare

@@ -99,6 +99,11 @@ ES 模块验证序列、共享坐标与 `fmtRate()` 刻度。`chart.js` 的事�
   读数的唯一写入处，锚点内 `mousemove` 只清隐藏定时器、不重算帧。
 - Y 轴 0 / 半程 / 峰值三段（自动单位）；X 轴步长按跨度自适应
   （1 小时窗口 15 分钟刻度、老镜像 10 分钟窗口 5 分钟刻度）。
+- 共享 Y 尺：`model.js` 的 `sharedCeiling(series)` 是唯一的峰值计算处，
+  `chart.js` 的浮层、`model.js` 的 `sparkPoints`、`signal.js` 的初始渲染
+  都用它；`core.js` 的 `sparkline(..., ceiling)` 透传给 `pointsOf()`。
+  信号带双线因此与浮层同尺，表格单线小图不传 ceiling、仍按自身峰值归一化。
+  `liveValues()` 暴露 `bandCeiling`，避免 `signal()` 与轮询各算一次。
 - hover 命中范围是 HTML 容器（`.rate-cell` / `.spark-stack`），不是细描边的
   polyline；单元格内移动用 `box.contains(relatedTarget)` 避免反复弹。
 - 点击固定：`chart.js` 的 `pinned` 状态让 `scheduleHide()`、`mouseover`、
@@ -120,6 +125,12 @@ ES 模块验证序列、共享坐标与 `fmtRate()` 刻度。`chart.js` 的事�
   与 `ui.history` 相同的样本数（满窗 240）、浮层矩形完全在视口内；
   沿锚点移动后 points 不变；在浮层 SVG 上逐像素移动可命中全部 240 个时钟，
   且都能在 `ui.history` 找到。
+  共享 Y 尺的验收：`liveValues().bandCeiling === sharedCeiling([sampleRates(),
+  outRates()])`；信号带 `[data-live-points]` 的 y 范围与 `sparkPoints`、
+  `patchLive()` 之后完全一致；把小图坐标按 `(40-y)/36`、浮层按 `(72-y)/68`
+  归一后逐点比较，最大偏差 ≤0.002（四舍五入误差）；浮层 Y 刻度
+  `0 B/s / 36.8 kB/s / 73.6 kB/s` 对应共享峰值；表格单线小图仍用自身峰值
+  （非零序列 y 范围为 4…14 的 16px 满高）。
   点击固定的 CDP 验收：hover 第 0 行 → 点击 → 依次派发 9 行的
   `mouseout`/`mouseover`/`mousemove`，断言标题与浮层矩形不变；进入浮层后
   读数仍更新且十字线可见；点另一行切目标、`aria-describedby` 始终只有 1 个

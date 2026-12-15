@@ -84,6 +84,12 @@ export function chartSeries(key) {
   return null;
 }
 
+// One Y scale for lines drawn together: the signal band's stacked sparklines
+// and the chart tooltip must agree on the same ceiling.
+export function sharedCeiling(series) {
+  return Math.max(1, ...series.flatMap(s => s.filter(Number.isFinite)));
+}
+
 // Formatting keeps the last unit per figure so unit changes do not flicker.
 const rateUnits = {};
 function formatted(bps, key) {
@@ -125,6 +131,8 @@ export function liveValues() {
   const active = activeSessions(s);
   const inRate = rate('in_bytes'), outRate = rate('out_bytes');
   const cons = consistency();
+  const ins = sampleRates(), outs = outRates();
+  const bandCeiling = sharedCeiling([ins, outs]);
   return {
     'dp.name': dp.dataplane || 'unknown',
     'dp.mode': ui.vmHealth?.mode || '--',
@@ -153,9 +161,10 @@ export function liveValues() {
     'health.dp': dp.dataplane || 'unknown',
     'health.vm': ui.vm?.vm_reachable ? 'VM 在线' : 'VM 离线',
     'health.pending': cons.aligned ? '策略已收敛' : `待收敛 ${cons.missing.length + cons.extra.length}`,
+    bandCeiling,
     sparkPoints: {
-      'global.in': pointsOf(sampleRates(), 160, 42),
-      'global.out': pointsOf(outRates(), 160, 42),
+      'global.in': pointsOf(ins, 160, 42, bandCeiling),
+      'global.out': pointsOf(outs, 160, 42, bandCeiling),
       ...Object.fromEntries((dp.traffic || []).map(t =>
         [`traffic.${t.network}`, pointsOf(trafficSeries(t.network), 56, 16)])),
     },

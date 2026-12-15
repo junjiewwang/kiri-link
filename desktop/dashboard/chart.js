@@ -2,7 +2,7 @@
 // a wider, hoverable view with axes, ticks and a value under the cursor.
 // Events are delegated once, because patchLive never rebuilds the sparklines.
 import { esc, fmtRate, pointsOf } from './core.js';
-import { chartSeries } from './model.js';
+import { chartSeries, sharedCeiling } from './model.js';
 
 const H = 100, MIN_W = 280;
 // The tooltip may be wider than the chart it enlarges; only the viewport caps it.
@@ -106,7 +106,7 @@ function show(key, el) {
   t.hidden = false;
   const cs = getComputedStyle(t);
   const W = Math.round(t.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
-  current = { key, ...data, W, ceiling: Math.max(1, ...data.lines.flatMap(l => l.series.filter(Number.isFinite))) };
+  current = { key, ...data, W, ceiling: sharedCeiling(data.lines.map(l => l.series)) };
   t.innerHTML = frame(current, W, current.ceiling);
   place();
   anchorEl?.setAttribute('aria-describedby', t.id);

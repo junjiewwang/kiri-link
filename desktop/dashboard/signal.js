@@ -20,8 +20,8 @@ export function signal() {
     signalCell('流量 / 15S 采样', `<div class="signal-flow">` +
       `<div><span class="signal-mono">入 IN</span><b data-live="rate.in">${esc(v['rate.in'])}</b></div>` +
       `<div><span class="signal-mono">出 OUT</span><b data-live="rate.out">${esc(v['rate.out'])}</b></div></div>` +
-      `<div class="spark-stack">${sparkline(sampleRates(), 160, 42, 'global.in')}` +
-      `${sparkline(outRates(), 160, 42, 'global.out')}</div>` +
+      `<div class="spark-stack">${sparkline(sampleRates(), 160, 42, 'global.in', v.bandCeiling)}` +
+      `${sparkline(outRates(), 160, 42, 'global.out', v.bandCeiling)}</div>` +
       `<div class="signal-mono">15 秒平均 · 累计差值算速率，刷新页面后重新采样</div>`),
   ].join('');
 }

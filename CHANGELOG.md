@@ -5,6 +5,9 @@ see `CONTRIBUTING.md` for the release flow.
 
 ## Unreleased
 
+- The signal band's stacked in/out sparklines now share the chart tooltip's
+  Y axis, so both views show the same relative amplitudes. Single-line table
+  sparklines keep their own scale.
 - Clicking a rate chart now pins its tooltip, so the mouse can travel across
   the route table without the tooltip switching to another row or disappearing.
   Click the same cell again, press Escape, or click outside to close; the
