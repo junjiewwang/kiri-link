@@ -1,7 +1,7 @@
 // The sparklines stay decorative; this module owns the only interactive chart:
 // a hoverable enlarged view with axes, ticks and a value under the cursor.
 // Events are delegated once, because patchLive never rebuilds the sparklines.
-import { esc, fmtRate, pointsOf } from './core.js';
+import { esc, fmtDuration, fmtRate, pointsOf } from './core.js';
 import { chartSeries } from './model.js';
 
 const W = 240, H = 100;
@@ -104,7 +104,7 @@ function move(e) {
   const t = current.times[i];
   const offset = Math.round((t - current.times[0]) / SAMPLE_MS) * (SAMPLE_MS / 1000);
   tip.querySelector('[data-chart-time]').textContent =
-    `${offset}秒 · ${new Date(t).toLocaleTimeString()}`;
+    `${fmtDuration(offset)} · ${new Date(t).toLocaleTimeString()}`;
   tip.querySelector('[data-chart-value]').textContent =
     current.lines.map(l => `${l.label} ${fmtRate(l.series[i] || 0).text}`).join(' · ');
 }

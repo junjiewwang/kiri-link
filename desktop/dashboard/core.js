@@ -104,6 +104,17 @@ export function fmtRate(bps, prevUnit) {
   return { text: `${value.toFixed(digits)} ${RATE_UNITS[idx]}`, unit: RATE_UNITS[idx] };
 }
 
+// fmtDuration renders a 15s-grid offset in the smallest exact units: seconds
+// below a minute, then minutes with the leftover seconds (zero omitted).
+export function fmtDuration(sec) {
+  const n = Number(sec);
+  const s = Number.isFinite(n) ? Math.max(0, Math.trunc(n)) : 0;
+  const m = Math.floor(s / 60);
+  const rest = s % 60;
+  if (!m) return `${rest}s`;
+  return rest ? `${m}m${rest}s` : `${m}m`;
+}
+
 // pointsOf is the derived coordinates of one rate series, shared by the
 // markup renderer and patchLive so no SVG parsing is needed.
 export function pointsOf(values, width = 160, height = 42, ceiling) {

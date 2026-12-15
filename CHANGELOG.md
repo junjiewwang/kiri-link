@@ -5,6 +5,9 @@ see `CONTRIBUTING.md` for the release flow.
 
 ## Unreleased
 
+- Chart tooltip point offsets now auto-scale from seconds to minutes: `0s / 15s /
+  45s / 1m / 1m15s / 59m45s` instead of a bare `3585秒`, while keeping the
+  absolute clock beside it.
 - VM history samples now land on wall-clock 15s boundaries (`:00/:15/:30/:45`),
   so chart tooltip point times show regular clock values. The sampling timer is
   re-armed from `time.Now()` every round to avoid phase drift; a freshly replaced
