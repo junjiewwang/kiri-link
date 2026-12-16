@@ -5,6 +5,9 @@ see `CONTRIBUTING.md` for the release flow.
 
 ## Unreleased
 
+- The chart tooltip's readout now puts each line on its own row instead of
+  joining them with ` · `, so long subnet-pair labels no longer wrap in the
+  middle of an arrow. The foot keeps a stable height before and after hover.
 - The iptables pair table's rate cell now stacks A→B / B→A sparklines at 56x24
   on one shared Y scale, reusing the route table's `.rate-stack`; the Hover chart
   shows both directions. The combined figure is unchanged. The table's fifth

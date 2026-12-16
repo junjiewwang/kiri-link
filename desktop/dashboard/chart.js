@@ -62,7 +62,10 @@ function frame(data, W, ceiling) {
     `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${ticks(data, ceiling, W)}` +
     `<g transform="translate(${PAD.left},${PAD.top})">` +
     `<line class="chart-cross" data-chart-cross x1="0" y1="0" x2="0" y2="${IH}" hidden/>${lines}</g></svg>` +
-    `<div class="chart-foot"><span data-chart-time>—</span><span data-chart-value>把鼠标移到曲线上看数值</span></div>`;
+    `<div class="chart-foot"><span data-chart-time>—</span>` +
+    data.lines.map((_, idx) =>
+      `<span data-chart-value="${idx}">${idx === 0 ? '把鼠标移到曲线上看数值' : '—'}</span>`).join('') +
+    `</div>`;
 }
 
 // Centre under the anchor and keep the whole tooltip inside the viewport.
@@ -90,8 +93,11 @@ function annotate(i) {
     dot.hidden = false;
   });
   tip.querySelector('[data-chart-time]').textContent = new Date(current.times[i]).toLocaleTimeString();
-  tip.querySelector('[data-chart-value]').textContent =
-    current.lines.map(l => `${l.label} ${fmtRate(l.series[i] || 0).text}`).join(' · ');
+  // One row per line: long labels must not wrap in the middle of an arrow.
+  current.lines.forEach((l, idx) => {
+    tip.querySelector(`[data-chart-value="${idx}"]`).textContent =
+      `${l.label} ${fmtRate(l.series[i] || 0).text}`;
+  });
 }
 
 function show(key, el) {

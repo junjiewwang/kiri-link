@@ -164,6 +164,12 @@ ES 模块验证序列、共享坐标与 `fmtRate()` 刻度。`chart.js` 的事�
   `:00/:15/:30/:45`，X 轴另给「距现在多久」的 `-Xm … now` 刻度。
   不再有四舍五入的 `-Xm` 点值，也不再有「距窗口起点」的时长序号——
   它与 X 轴刻度互补（`offset + ago = 窗口跨度`），方向相反且重复。
+- 读数按线分行：`frame()` 生成与 `lines` 等量的 `<span data-chart-value="i">`，
+  `annotate()` 逐个写 `textContent`，不再 `join(' · ')` 塞进同一个 span；
+  `.chart-foot` 的 flex column 自动分行，CSS 不用改。初始第一行放提示文案、
+  其余放 `—`，与 `annotate()` 后行数一致，所以 `place()` 的高度计算不跳变。
+  CDP 断言每行 `getClientRects().length === 1`（不换行）、没有以 `→` 结尾的行、
+  hover 前后浮层高度相同、矩形仍在视口内。
 - 验证：hover 表格单元格任意位置与信号带图表区域都弹出浮层；`mousemove`
   后十字线、高亮点与「时间 + 各线速率」文本更新；轮询时浮层不重绑；窄屏不出界。
   CDP 断言两类锚点的 `viewBox` 与 `.chart-svg` CSS 宽一致、`.chart-line` 各有
