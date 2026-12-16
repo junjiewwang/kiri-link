@@ -5,6 +5,8 @@ see `CONTRIBUTING.md` for the release flow.
 
 ## Unreleased
 
+- Rate labels are now IN/OUT in the signal band and chart readouts. The route
+  table uses the compact ↓/↑ glyphs, coloured to match their sparklines.
 - The chart tooltip's readout now puts each line on its own row instead of
   joining them with ` · `, so long subnet-pair labels no longer wrap in the
   middle of an arrow. The foot keeps a stable height before and after hover.

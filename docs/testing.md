@@ -67,14 +67,21 @@ bash deploy/deploy-kiri.sh --status
   `trafficCeiling()` 与 `sharedCeiling()` 保证小图和放大图同尺；
   `sparkPoints` 用 `traffic.<cidr>.in` / `.out` 两个 key，
   `trafficRates()` 按方向分别存迟滞单位槽；`chartSeries('traffic.….in|.out')`
-  返回 `入 IN`/`出 OUT` 两条线，`chart.js` 不改。
+  返回 `IN`/`OUT` 两条线，`chart.js` 不改。
   `views.js` 用 `.rate-stack`（56×24 相对容器 + 两条绝对定位 svg），
   `.rate-nums` 竖排两个 `data-live`；配对表在该步骤保持 56×16 单线
   （后续也已改用 `.rate-stack`，见「按网段对速率的检查」）。
 - CDP 验收：速率格 2 个 `[data-live-points]`、2 个 `[data-live]`、两条 svg 都是
   `viewBox 0 0 56 24` 且描边分别为 `--signal`/`--caution`；放大图 2 条线 2 个点，
-  读数行 `入 IN … · 出 OUT …`；`trafficCeiling()` 与两条线的坐标一致
+  读数行 `IN …` / `OUT …`；`trafficCeiling()` 与两条线的坐标一致
   （小幅度方向贴底）；行高仍 74.8px，当时配对表小图仍是 16px 单 key。
+- 文案与箭头：表格数值前缀 `↓`=IN / `↑`=OUT（等宽 8.1px，两行天然对齐），
+  `.rate-nums [data-live]:first-child`/`:nth-child(2)` 分别染
+  `--signal`/`--caution`，与两条 polyline 的描边一致；`patchLive()` 写
+  `textContent`，CSS 着色不受影响。信号带标签与放大图 foot label 统一成
+  `IN`/`OUT`，tip 与 `aria-label` 也用 `IN`/`OUT` 措辞。
+  CDP 验收：两行 computed color 与两条 polyline stroke 相同、文本宽相等、
+  速率列/表格宽/`panelScroll` 不变（137.7/438.4/458）、行高 74.8px。
 
 ## 按网段对速率的检查（2026-12-15）
 
@@ -214,7 +221,7 @@ ES 模块验证序列、共享坐标与 `fmtRate()` 刻度。`chart.js` 的事�
 `sampleRates()`/`outRates()`/`trafficSeries()` 共用 `rateSeries()`，不重复差分逻辑。
 
 - 表格 9 行各一个 `56×16` 小图，按 key 随轮询更新；无数据行是底线 + `—`。
-- 信号带从 5 格变 4 格：入/出站 20px 对称数值 + 叠放双线
+- 信号带从 5 格变 4 格：IN/OUT 20px 对称数值 + 叠放双线
   （IN `--signal`、OUT `--caution`）+ 一行口径；重复的「累计包」已删
   （诊断面板「链路剖面」已有）。
 - 1180px 断点 2 列时流量格不再与速率格拆开。

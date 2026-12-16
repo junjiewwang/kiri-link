@@ -106,16 +106,16 @@ export function chartSeries(key) {
   const times = ui.history.map(h => h.t);
   if (key === 'global.in' || key === 'global.out') {
     return { title: '入站 / 出站', times, note: '15 秒平均 · 自动单位 · 累计差值算速率',
-      lines: [{ label: '入 IN', series: sampleRates(), cls: 'in' },
-        { label: '出 OUT', series: outRates(), cls: 'out' }] };
+      lines: [{ label: 'IN', series: sampleRates(), cls: 'in' },
+        { label: 'OUT', series: outRates(), cls: 'out' }] };
   }
   const prefix = 'traffic.';
   if (key.startsWith(prefix)) {
     const net = key.slice(prefix.length).replace(/\.(in|out)$/, '');
     return { title: `宿主机 ↔ ${net}`, times,
-      note: '15 秒平均 · 自动单位 · 入/出共用 Y 轴 · 不含子网间/内核转发流量',
-      lines: [{ label: '入 IN', series: trafficInSeries(net), cls: 'in' },
-        { label: '出 OUT', series: trafficOutSeries(net), cls: 'out' }] };
+      note: '15 秒平均 · 自动单位 · IN/OUT 共用 Y 轴 · 不含子网间/内核转发流量',
+      lines: [{ label: 'IN', series: trafficInSeries(net), cls: 'in' },
+        { label: 'OUT', series: trafficOutSeries(net), cls: 'out' }] };
   }
   const pair = 'pair.';
   if (key.startsWith(pair)) {
@@ -237,9 +237,9 @@ export function liveValues() {
       })),
     },
     ...Object.fromEntries(Object.entries(trafficRates()).flatMap(([net, r]) => [
-      [`traffic.${net}.rate.in`, `入 ${r.in}`],
-      [`traffic.${net}.rate.out`, `出 ${r.out}`],
-      [`traffic.${net}.tip`, `当前 入 ${r.in} · 出 ${r.out} · 近 1 小时峰值 入 ${fmtRate(Math.max(0, ...trafficInSeries(net))).text} · 出 ${fmtRate(Math.max(0, ...trafficOutSeries(net))).text}`],
+      [`traffic.${net}.rate.in`, `↓ ${r.in}`],
+      [`traffic.${net}.rate.out`, `↑ ${r.out}`],
+      [`traffic.${net}.tip`, `当前 IN ${r.in} · OUT ${r.out} · 近 1 小时峰值 IN ${fmtRate(Math.max(0, ...trafficInSeries(net))).text} · OUT ${fmtRate(Math.max(0, ...trafficOutSeries(net))).text}`],
     ])),
     ...Object.fromEntries(Object.entries(pairRates()).flatMap(([k, text]) => [
       [`pair.${k}.rate`, text],

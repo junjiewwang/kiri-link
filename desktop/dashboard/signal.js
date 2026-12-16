@@ -18,8 +18,8 @@ export function signal() {
     signalCell('活跃 UDP 会话', `<div class="signal-num" data-live="udp.active">${esc(v['udp.active'])}</div>` +
       `<div class="signal-mono" data-live="udp.cum">${esc(v['udp.cum'])}</div>`),
     signalCell('流量 / 15S 采样', `<div class="signal-flow">` +
-      `<div><span class="signal-mono">入 IN</span><b data-live="rate.in">${esc(v['rate.in'])}</b></div>` +
-      `<div><span class="signal-mono">出 OUT</span><b data-live="rate.out">${esc(v['rate.out'])}</b></div></div>` +
+      `<div><span class="signal-mono">IN</span><b data-live="rate.in">${esc(v['rate.in'])}</b></div>` +
+      `<div><span class="signal-mono">OUT</span><b data-live="rate.out">${esc(v['rate.out'])}</b></div></div>` +
       `<div class="spark-stack">${sparkline(sampleRates(), 160, 42, 'global.in', v.bandCeiling)}` +
       `${sparkline(outRates(), 160, 42, 'global.out', v.bandCeiling)}</div>` +
       `<div class="signal-mono">15 秒平均 · 累计差值算速率，刷新页面后重新采样</div>`),
