@@ -5,7 +5,7 @@ import { ui, esc, badge, dash, table, emptyState, ipInPrefix, canonicalCIDR, spa
 import {
   statusLabels, containerResolvable,   containerHostNetwork, containerOutsideOfRouting,
   consistency, subnetOptions, SHORT_STATE, trafficInSeries, trafficOutSeries,
-  trafficCeiling, pairKey, pairSeries,
+  trafficCeiling, pairKey, pairForwardSeries, pairReverseSeries, pairCeiling,
 } from './model.js';
 import { input, panel, rosterEmpty, configRows, selectField } from './primitives.js';
 
@@ -203,10 +203,13 @@ export function renderConfig() {
     p => {
       const connected = p.action !== 'disconnect';
       const k = pairKey(p.subnet_a, p.subnet_b);
+      const ceiling = pairCeiling(k);
       return `<tr><td>${esc(p.subnet_a)}</td><td>${esc(p.subnet_b)}</td>` +
         `<td class="rate-cell" data-live-aria="${esc(`pair.${k}.tip`)}" aria-label="当前 — · 近 1 小时峰值 —">` +
-        sparkline(pairSeries(k), 56, 16, `pair.${k}`) +
-        `<span data-live="${esc(`pair.${k}.rate`)}">—</span></td>` +
+        `<span class="rate-stack">` +
+        sparkline(pairForwardSeries(k), 56, 24, `pair.${k}.fwd`, ceiling) +
+        sparkline(pairReverseSeries(k), 56, 24, `pair.${k}.rev`, ceiling) +
+        `</span><span data-live="${esc(`pair.${k}.rate`)}">—</span></td>` +
         `<td>${connected ? badge('ok', '+ 双向互通') : badge('warn', '− 断开互通')}</td>` +
         `<td><button class="btn danger" data-act="del-iptables" data-a="${esc(p.subnet_a)}" data-b="${esc(p.subnet_b)}">删除</button></td></tr>`;
     }, 'pair-table') || rosterEmpty('暂无互通规则', '在上方选择两个子网并点 + 添加');

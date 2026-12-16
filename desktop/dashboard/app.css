@@ -474,10 +474,11 @@ table.roster td { word-break: normal; overflow-wrap: anywhere; }
 .pair-add { width: 34px; height: 34px; padding: 0; font-size: 18px; line-height: 1; font-family: var(--font-data); }
 .pair-meta { grid-column: 1 / -1; font-family: var(--mono); font-size: 10px; color: var(--text-dim); line-height: 1.6; }
 table.pair-table { table-layout: fixed; }
-table.pair-table th:nth-child(1) { width: 28%; }
-table.pair-table th:nth-child(2) { width: 28%; }
+table.pair-table th:nth-child(1) { width: 24%; }
+table.pair-table th:nth-child(2) { width: 24%; }
 table.pair-table th:nth-child(3) { width: 26%; }
-table.pair-table th:nth-child(4) { width: 18%; }
+table.pair-table th:nth-child(4) { width: 14%; }
+table.pair-table th:nth-child(5) { width: 12%; }
 table.pair-table thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); border-bottom: 1px solid var(--line); }
 
 @media (prefers-reduced-motion: reduce) {

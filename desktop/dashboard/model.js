@@ -85,6 +85,21 @@ function pairBytes(h, key) {
 }
 export function pairSeries(key) { return rateSeries(h => pairBytes(h, key)); }
 
+// A→B requests arrive at bridge A's netstack (that key's in), while A→B
+// replies leave bridge B's netstack (the reverse key's out). Splitting this
+// way keeps forward + reverse exactly equal to the combined pairSeries.
+function pairDirectionBytes(h, key, forward) {
+  const [a, b] = key.split('|');
+  const p = h.pairs || {};
+  const ab = p[`${a}->${b}`] || {}, ba = p[`${b}->${a}`] || {};
+  return forward ? (ab.in || 0) + (ba.out || 0) : (ba.in || 0) + (ab.out || 0);
+}
+export function pairForwardSeries(key) { return rateSeries(h => pairDirectionBytes(h, key, true)); }
+export function pairReverseSeries(key) { return rateSeries(h => pairDirectionBytes(h, key, false)); }
+export function pairCeiling(key) {
+  return sharedCeiling([pairForwardSeries(key), pairReverseSeries(key)]);
+}
+
 // chartSeries is the one place a sparkline key becomes its series, labels and
 // time axis. The chart tooltip and the tiny charts read the same definition.
 export function chartSeries(key) {
@@ -104,11 +119,12 @@ export function chartSeries(key) {
   }
   const pair = 'pair.';
   if (key.startsWith(pair)) {
-    const k = key.slice(pair.length);
+    const k = key.slice(pair.length).replace(/\.(fwd|rev)$/, '');
     const [a, b] = k.split('|');
     return { title: `${a} ↔ ${b}`, times,
-      note: '15 秒平均 · 自动单位 · 经网关转发的子网间流量（双向合计）',
-      lines: [{ label: '双向', series: pairSeries(k), cls: 'in' }] };
+      note: '15 秒平均 · 自动单位 · A→B / B→A 共用 Y 轴 · 经网关转发的子网间流量',
+      lines: [{ label: `${a} → ${b}`, series: pairForwardSeries(k), cls: 'in' },
+        { label: `${b} → ${a}`, series: pairReverseSeries(k), cls: 'out' }] };
   }
   return null;
 }
@@ -214,7 +230,11 @@ export function liveValues() {
         return [[`traffic.${net}.in`, pointsOf(trafficInSeries(net), 56, 24, ceiling)],
           [`traffic.${net}.out`, pointsOf(trafficOutSeries(net), 56, 24, ceiling)]];
       })),
-      ...Object.fromEntries(pairKeys().map(k => [`pair.${k}`, pointsOf(pairSeries(k), 56, 16)])),
+      ...Object.fromEntries(pairKeys().flatMap(k => {
+        const ceiling = pairCeiling(k);
+        return [[`pair.${k}.fwd`, pointsOf(pairForwardSeries(k), 56, 24, ceiling)],
+          [`pair.${k}.rev`, pointsOf(pairReverseSeries(k), 56, 24, ceiling)]];
+      })),
     },
     ...Object.fromEntries(Object.entries(trafficRates()).flatMap(([net, r]) => [
       [`traffic.${net}.rate.in`, `入 ${r.in}`],

@@ -69,18 +69,20 @@ bash deploy/deploy-kiri.sh --status
   `trafficRates()` 按方向分别存迟滞单位槽；`chartSeries('traffic.….in|.out')`
   返回 `入 IN`/`出 OUT` 两条线，`chart.js` 不改。
   `views.js` 用 `.rate-stack`（56×24 相对容器 + 两条绝对定位 svg），
-  `.rate-nums` 竖排两个 `data-live`，配对表仍用 `.rate-cell .spark` 的 56×16 单线。
+  `.rate-nums` 竖排两个 `data-live`；配对表在该步骤保持 56×16 单线
+  （后续也已改用 `.rate-stack`，见「按网段对速率的检查」）。
 - CDP 验收：速率格 2 个 `[data-live-points]`、2 个 `[data-live]`、两条 svg 都是
   `viewBox 0 0 56 24` 且描边分别为 `--signal`/`--caution`；放大图 2 条线 2 个点，
   读数行 `入 IN … · 出 OUT …`；`trafficCeiling()` 与两条线的坐标一致
-  （小幅度方向贴底）；行高仍 74.8px，配对表小图仍 16px 单 key。
+  （小幅度方向贴底）；行高仍 74.8px，当时配对表小图仍是 16px 单 key。
 
 ## 按网段对速率的检查（2026-12-15）
 
 `docker/gateway_wiring_test.go` 的 `TestDataplaneStatusReportsTheGatewayAndEachPair`
 断言 `gateway.traffic` 的 `from`/`to`/`in_bytes`/`out_bytes`，以及历史快照里
 `"from->to"` 键的累计值；随 `(cd docker && go test -race -count=1 ./...)` 一起跑。
-前端 `pairKey()` / `pairSeries()` / `pairRates()` / `chartSeries('pair.…')`
+前端 `pairKey()` / `pairSeries()` / `pairRates()` / `pairForwardSeries()` /
+`pairReverseSeries()` / `pairCeiling()` / `chartSeries('pair.…')`
 可用 Node 导入 ES 模块验证。
 
 - 计数来源是每个网桥 `Netstack` 已有的 `Traffic`（`netstack.go` 入向按目标
@@ -88,12 +90,24 @@ bash deploy/deploy-kiri.sh --status
   后暴露，不新增计数路径、不需要 `CAP_BPF` / `CAP_NET_ADMIN`。
 - VM 侧 `Sample.pairs` 按方向存键；前端把 `A->B` 与 `B->A`、以及 in/out
   求和成一行双向速率（`pairKey()` 用排序后的 `A|B` 作为 UI 键）。
-- 速率是「02 配置 → 子网互通 (iptables)」原有表格新增的一列
-  （`data-live="pair.<key>.rate"` + `sparkline(..., 'pair.<key>')`），
-  hover 复用同一套放大图（`chartSeries` 的 `pair.` 分支），没有重复列表；
+- 速率是「02 配置 → 子网互通 (iptables)」原有表格新增的一列，没有重复列表；
   口径写在表格下方，不含内核直接转发的流量。
+- 双线（两方向）：`pairForwardSeries()` = `pairs["A->B"].in + pairs["B->A"].out`，
+  `pairReverseSeries()` = `pairs["B->A"].in + pairs["A->B"].out`
+  （`in` 是该网桥 netstack 收到的请求、`out` 是响应，故响应归到相反方向），
+  **两者相加恒等于 `pairSeries()` 的合计**；`pairCeiling()` 与初始渲染、
+  `sparkPoints`、放大图的 `sharedCeiling()` 同尺。
+  `sparkPoints` 用 `pair.<k>.fwd` / `.rev` 两个 key，`chartSeries` 剥掉后缀
+  返回两个方向的线；`pairRates()` 与 `pair.<k>.tip` 仍是合计，数值列不变。
+  配对表复用 `.rate-stack`（56×24），`.rate-cell .spark` 与 `app.js` 不动。
+- `app.css` 的 `table.pair-table` 是 `table-layout:fixed`，原先只定义了 4 列
+  宽度，新增「速率」列后第 5 列「操作」被压到 0.05px；现按
+  `24/24/26/14/12` 分配 5 列，行高仍 70.2px 且消除了原有 27px 横向溢出。
 - CDP 验收：`gateway.traffic` 与 `ui.history[].pairs` 一致、两方向合计正确、
-  表格 `data-live` 文本随轮询更新；`forwarded` 状态的配对无字节可见。
+  `fwd+rev === pairSeries` 逐点守恒、两条 svg 都是 `viewBox 0 0 56 24`、
+  `pairCeiling() === sharedCeiling([fwd,rev])`、放大图 2 线 2 点且读数含
+  两个方向标签、合计 `data-live` 文本随轮询更新；
+  `forwarded` 状态的配对无字节可见。
 
 ## VM 侧 1 小时历史的检查（2026-12-15）
 

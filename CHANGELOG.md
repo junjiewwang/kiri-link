@@ -5,6 +5,10 @@ see `CONTRIBUTING.md` for the release flow.
 
 ## Unreleased
 
+- The iptables pair table's rate cell now stacks A→B / B→A sparklines at 56x24
+  on one shared Y scale, reusing the route table's `.rate-stack`; the Hover chart
+  shows both directions. The combined figure is unchanged. The table's fifth
+  column now has an explicit width (it was squeezed to zero).
 - The route table's rate cell now stacks in/out sparklines at 56x24 on one
   shared Y scale, with the two figures shown on separate lines, and the hover
   chart shows both lines. The iptables pair table keeps its single-line cell.
