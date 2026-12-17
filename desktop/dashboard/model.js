@@ -1,6 +1,6 @@
 // Derived state. Every view reads the same selectors, so a figure has one
 // definition and one meaning; nothing here writes to the DOM.
-import { ui, fmt, rate, pointsOf, fmtRate } from './core.js';
+import { ui, fmt, rate, pointsOf, fmtRate, ipInPrefix, canonicalCIDR } from './core.js';
 
 export const statusLabels = {
   ok: 'OK', missing: 'MISSING', conflict: 'CONFLICT', wrong_gw: 'WRONG GW', extra: 'EXTRA',
@@ -38,6 +38,53 @@ export function consistency() {
 // subnetOptions are merged by the daemon (/api/subnets): the dashboard page
 // and the MCP tools read the same list, with the same source for each network.
 export function subnetOptions() { return ui.subnets?.options || []; }
+
+// containerNetworks gives a container's routed networks from its IPv4
+// addresses: the listing has no network names, so each address is matched to
+// the longest prefix that contains it. A container on several networks gets
+// several entries; the status badge and the roster groups read the same one.
+export function containerNetworks(container, prefixes = consistency().prefixes) {
+  const addresses = container?.addresses || [];
+  const bits = cidr => Number(String(cidr).split('/')[1]);
+  const best = new Map();
+  for (const prefix of prefixes) {
+    const width = bits(prefix);
+    if (!Number.isInteger(width) || width < 0 || width > 32) continue;
+    for (const ip of addresses) {
+      if (ipInPrefix(ip, prefix) && (!best.has(ip) || width > bits(best.get(ip)))) {
+        best.set(ip, prefix);
+      }
+    }
+  }
+  return [...new Set(best.values())];
+}
+
+// containerGroups groups the containers that survived the search: by routed
+// prefix in the VM's order, then the unmatched and host-network ones. Empty
+// groups are left out, and a group's bridge is the one the gateway opened for
+// that prefix, when there is one.
+export function containerGroups(containers, prefixes = consistency().prefixes) {
+  const bridgeOf = new Map((ui.dataplane?.gateway?.bridges || [])
+    .map(b => [canonicalCIDR(b.address), b.name]));
+  const groups = new Map(prefixes.map(p => [p, []]));
+  const unmatched = [], host = [];
+  for (const c of containers) {
+    const nets = containerNetworks(c, prefixes);
+    if (!nets.length) {
+      ((c.addresses || []).length ? unmatched : host).push(c);
+      continue;
+    }
+    for (const net of nets) {
+      if (!groups.has(net)) groups.set(net, []);
+      groups.get(net).push(c);
+    }
+  }
+  const named = [...groups].filter(([, cs]) => cs.length)
+    .map(([cidr, cs]) => ({ key: cidr, label: cidr, bridge: bridgeOf.get(cidr) || '', containers: cs }));
+  if (unmatched.length) named.push({ key: 'unmatched', label: '未匹配网段', bridge: '', containers: unmatched });
+  if (host.length) named.push({ key: 'host', label: 'host 网络 / 无地址', bridge: '', containers: host });
+  return named;
+}
 
 function activeSessions(stats) {
   return {

@@ -5,6 +5,10 @@ see `CONTRIBUTING.md` for the release flow.
 
 ## Unreleased
 
+- The container roster is now grouped by routed subnet, with the bridge name
+  and container count in each group heading. Addresses are matched to the
+  longest routed prefix, so the status badge and the groups agree for
+  multi-network containers.
 - Removed the duplicate "bridge gateway" diagnostics panel: pair states,
   evidence, timestamps and retest now live on the topology edges' hover tooltip,
   while network errors and bridge details live on the nodes' tooltip. The

@@ -301,6 +301,32 @@ IPAM 多 CIDR/Options/Labels 解析、TTL 缓存、失败保留上次好列表�
   `syncTopology` 两次同数据 `cy` 实例不变；`reprobe` 标志为 true；
   tooltip `max-height=240px`；控制台 0 条 error。
 
+## 容器清单按子网分组的检查（2026-12-17）
+
+`model.js` 的 `containerNetworks()` / `containerGroups()` 可用 Node 直接导入，
+用线上 `/api/containers` 与 `/api/vm/dataplane/status` 验证；预览页 CDP 验收
+表格结构、搜索与交互。随 `make check` 与目标 `check-frontend` 一起跑。
+
+- 容器清单只有 `addresses`（IPv4 列表）没有网络名，分组靠
+  `ipInPrefix()` 把每个地址匹配到 `consistency().prefixes`
+  （即 `ui.dataplane.destinations`）中的**最长前缀**；多网卡容器属于多个组。
+- `containerStatus()` 与分组共用同一个 `containerNetworks()`，避免"分组在
+  172.21、状态 badge 却说未在路由网段内"；相比原来只看第一个地址，多网卡
+  判定更准（summary 的"可按名字访问"计数随之变化）。
+- `containerGroups()` 按 VM 的放行前缀顺序分组，空组不渲染；「未匹配网段」与
+  「host 网络 / 无地址」放最后；组标题带网桥名（由
+  `canonicalCIDR(gateway.bridges[].address)` 归属）与组内容器数。
+- 形态：单个 `table.roster` 内插 `<tr class="roster-group"><td colspan="4">`，
+  加一条 `.roster-group` CSS；表头 sticky、4 列宽度（30/14/42/14）、
+  `ui.search` 先过滤再分组、`显示 N / 共 M`、名字 chip 与状态 badge 全部不变。
+  后端/API 契约、`regions.js` 的 shape、`dockerapi` 均未改。
+- Node 验收：线上 7 容器 → `172.18.0.0/16 (kiri1) 4`、`172.21.0.0/16 2`、
+  `host 网络/无地址 1`，总数守恒；重叠 CIDR 用例 `172.18.0.9` 在 `/16` 与
+  `/24` 中选 `/24`；多网卡 `172.18.0.9 + 10.1.2.3` 同时进两组。
+- CDP 验收：3 个组行 `colspan=4`、色值 `--signal`；7 个数据行、13 个名字
+  chip、7 个状态 badge；搜索 `metronome` 后只剩 `172.21.0.0/16 · 2 个容器`、
+  `显示 2 / 共 7`；控制台 0 条 error。
+
 ## 遗留测试问题
 
 - Linux 网关 wire 套件是继承来的环境敏感用例，根因未定位（见 `fix-registry.md`）。

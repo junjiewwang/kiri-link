@@ -334,6 +334,7 @@ table.roster th:nth-child(3) { width: 42%; }
 table.roster th:nth-child(4) { width: 14%; }
 table.roster thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); border-bottom: 1px solid var(--line); }
 table.roster td { word-break: normal; overflow-wrap: anywhere; }
+table.roster .roster-group td { padding: 10px 0 6px; border-bottom: 1px solid var(--line-soft); font-family: var(--mono); font-size: 10px; letter-spacing: .06em; color: var(--signal); background: var(--surface); }
 .roster-main { font-family: var(--font-head); font-size: 13px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .roster-sub { font-family: var(--mono); font-size: 10px; color: var(--text-faint); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .name-chips { display: flex; flex-wrap: wrap; gap: 5px; }

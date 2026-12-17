@@ -1,10 +1,11 @@
 // Tab views: data in, HTML string out. Every interpolation of data goes through
 // esc(); only these literals are markup. Values that change on every poll carry
 // data-live keys so app.js can patch text instead of rebuilding the DOM.
-import { ui, esc, badge, dash, table, emptyState, ipInPrefix, canonicalCIDR, sparkline } from './core.js';
+import { ui, esc, badge, dash, table, emptyState, canonicalCIDR, sparkline } from './core.js';
 import {
   statusLabels, containerResolvable,   containerHostNetwork, containerOutsideOfRouting,
-  consistency, subnetOptions, SHORT_STATE, PAIR_STATES, trafficInSeries, trafficOutSeries,
+  consistency, subnetOptions, containerNetworks, containerGroups,
+  SHORT_STATE, PAIR_STATES, trafficInSeries, trafficOutSeries,
   trafficCeiling, pairKey, pairForwardSeries, pairReverseSeries, pairCeiling,
 } from './model.js';
 import { input, panel, rosterEmpty, configRows, selectField } from './primitives.js';
@@ -257,8 +258,7 @@ export function renderConfig() {
 function containerStatus(c, prefixes) {
   const addresses = c.addresses || [];
   if (addresses.length === 0) return containerHostNetwork;
-  return prefixes.some(p => ipInPrefix(c.address || addresses[0], p))
-    ? containerResolvable : containerOutsideOfRouting;
+  return containerNetworks(c, prefixes).length ? containerResolvable : containerOutsideOfRouting;
 }
 
 const statusSymbols = {
@@ -291,7 +291,7 @@ export function renderContainers() {
   const shown = list.filter(c => !needle ||
     [c.name, c.service, c.project, c.address, ...(c.addresses || []), ...(c.names || [])]
       .some(v => String(v || '').toLowerCase().includes(needle)));
-  const rows = shown.map(c => {
+  const rowOf = c => {
     const status = statuses.get(c.name) || containerOutsideOfRouting;
     const sub = [c.service, c.project].filter(Boolean).join(' / ');
     const chips = (c.names || []).map(n =>
@@ -302,7 +302,14 @@ export function renderContainers() {
       `<td>${dash(c.address || (c.addresses || []).join(', '))}</td>` +
       `<td><div class="name-chips">${chips || dash('')}</div></td>` +
       `<td>${badge(status, `${statusSymbols[status] || ''} ${(data.status_labels || {})[status] || status}`)}</td></tr>`;
-  });
+  };
+  const rows = [];
+  for (const group of containerGroups(shown, prefixes)) {
+    rows.push(`<tr class="roster-group"><td colspan="4">${esc(group.label)}` +
+      (group.bridge ? ` · 网桥 ${esc(group.bridge)}` : '') +
+      ` · ${group.containers.length} 个容器</td></tr>`);
+    for (const c of group.containers) rows.push(rowOf(c));
+  }
   const body = shown.length
     ? table(['容器', '地址', '可用的名字', '状态'], rows, 'roster')
     : (list.length ? rosterEmpty('没有匹配的容器', '换个关键字，或点「清除」回到完整名册')
