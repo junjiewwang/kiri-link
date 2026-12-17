@@ -12,11 +12,15 @@
 ## Local checks
 
 ```bash
-(cd desktop && go vet ./... && go test -race -count=1 ./...)
-(cd docker && go vet ./... && go test -race -count=1 ./...)
-for f in desktop/dashboard/*.js; do node --check "$f"; done
-for f in deploy/*.sh; do bash -n "$f"; done
+make help   # list every check
+make check  # the full suite: vet, race tests, syntax, docs, cross builds, diff
 ```
+
+The root `Makefile` is the single definition of these commands; CI calls the
+same targets, so a new check is added in one place. Individual targets (used
+by CI's four jobs) are `check-host`, `test-vm-all`, `vet-vm`,
+`test-vm-deterministic`, `test-vm-wire`, `check-frontend`, `check-scripts`,
+`check-docs`, `cross-host`, `cross-vm` and `diff-check`.
 
 Raw-socket code paths need Linux; the CI job runs them in a Linux container
 with `--cap-add NET_RAW`.

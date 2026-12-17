@@ -153,7 +153,8 @@ sudo brew services start kiri-link # root 服务，需要 TUN 权限
 ## 开发
 
 ```bash
-go test ./...        # 在 desktop/ 与 docker/ 两个模块下（根有 go.work）
+make check            # 完整检查：vet、race 测试、语法、文档、交叉构建、diff
+make help             # 列出所有检查项
 bash deploy/deploy-kiri.sh --dry-run
 ```
 

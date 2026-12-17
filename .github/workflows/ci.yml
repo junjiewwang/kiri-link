@@ -14,15 +14,11 @@ jobs:
         with:
           go-version: '1.25'
       - name: vet and test (host)
-        working-directory: desktop
-        run: go vet ./... && go test -race -count=1 ./...
+        run: make check-host
       - name: test VM packages on macOS (gateway wire suite is stable here)
-        working-directory: docker
-        run: go test -race -count=1 ./...
+        run: make test-vm-all
       - name: cross build
-        run: |
-          (cd desktop && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o /tmp/kiri-link .)
-          (cd desktop && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o /tmp/kiri-link.exe .)
+        run: make cross-host
 
   vm:
     runs-on: ubuntu-latest
@@ -32,20 +28,17 @@ jobs:
         with:
           go-version: '1.25'
       - name: vet (vm)
-        working-directory: docker
-        run: go vet ./...
+        run: make vet-vm
       - name: test (vm, deterministic packages)
-        working-directory: docker
-        run: go test -race -count=1 . ./internal/dockerapi ./internal/infra ./internal/tunnel
+        run: make test-vm-deterministic
       - name: gateway wire tests on Linux (known environment-sensitive)
         # These inherited tests need raw sockets and are timing-sensitive on
         # hosted Linux runners; the equivalent suite runs on the macOS job.
         # Kept visible as a separate step instead of silently skipping it.
         continue-on-error: true
-        working-directory: docker
-        run: go test -race -count=1 ./internal/dataplane
+        run: make test-vm-wire
       - name: cross build
-        run: (cd docker && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /tmp/kiri-link-vm .)
+        run: make cross-vm
 
   frontend:
     runs-on: ubuntu-latest
@@ -55,15 +48,13 @@ jobs:
         with:
           node-version: '20'
       - name: ES module syntax
-        run: for f in desktop/dashboard/*.js; do node --check "$f"; done
+        run: make check-frontend
 
   scripts:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: shell syntax
-        run: for f in deploy/*.sh; do bash -n "$f"; done
+        run: make check-scripts
       - name: public docs secret scan
-        run: |
-          set -e
-          ! grep -RIl -E '/Users/|~/.codebuddy|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|Bearer [A-Za-z0-9]|password *=|token *=|api[_-]?key *=' *.md docs/*.md
+        run: make check-docs
