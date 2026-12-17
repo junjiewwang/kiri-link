@@ -153,3 +153,71 @@ func TestInventoryWithoutASocketHasNoNames(t *testing.T) {
 		t.Errorf("without a socket: %+v, %v; want no containers and errNoSocket", got, err)
 	}
 }
+
+func TestNetworksListsWhatTheDaemonSaysWithoutChangingIt(t *testing.T) {
+	var gotMethod, gotPath string
+	path := daemon(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotPath = r.Method, r.URL.Path
+		_ = json.NewEncoder(w).Encode([]map[string]any{
+			{"Id": "bb", "Name": "shop_default", "Driver": "bridge",
+				"IPAM":   map[string]any{"Config": []map[string]string{{"Subnet": "2001:db8::/64"}, {"Subnet": "172.19.0.0/16"}}},
+				"Labels": map[string]string{"com.docker.compose.project": "shop"}},
+			{"Id": "aa", "Name": "host", "Driver": "host"},
+			{"Id": "cc", "Name": "bridge", "Driver": "bridge",
+				"IPAM":    map[string]any{"Config": []map[string]string{{"Subnet": "172.17.0.0/16"}}},
+				"Options": map[string]string{"com.docker.network.bridge.name": "docker0"}},
+		})
+	})
+	got, err := NewClient(path).Networks(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotMethod != http.MethodGet || gotPath != "/"+apiVersion+"/networks" {
+		t.Errorf("asked %s %s; want a read-only listing at /%s/networks", gotMethod, gotPath, apiVersion)
+	}
+	if len(got) != 3 {
+		t.Fatalf("networks = %+v; want all three, including the host driver", got)
+	}
+	if got[0].Name != "bridge" || got[0].Subnets[0] != "172.17.0.0/16" || got[0].Options["com.docker.network.bridge.name"] != "docker0" {
+		t.Errorf("first = %+v; want the sorted bridge network with its option", got[0])
+	}
+	if got[1].Name != "host" || got[1].Driver != "host" || len(got[1].Subnets) != 0 {
+		t.Errorf("host = %+v", got[1])
+	}
+	if got[2].Name != "shop_default" || len(got[2].Subnets) != 2 || got[2].Labels["com.docker.compose.project"] != "shop" {
+		t.Errorf("shop = %+v; want both IPAM subnets and the Compose label", got[2])
+	}
+}
+
+func TestNetworkInventoryCachesAndKeepsTheLastGoodListing(t *testing.T) {
+	failing := false
+	path := daemon(t, func(w http.ResponseWriter, r *http.Request) {
+		if failing {
+			http.Error(w, "nope", http.StatusInternalServerError)
+			return
+		}
+		_ = json.NewEncoder(w).Encode([]map[string]any{{"Id": "x", "Name": "one", "Driver": "bridge"}})
+	})
+	inv := NewNetworkInventory(path, time.Hour)
+	for i := 0; i < 3; i++ {
+		if got, err := inv.Networks(context.Background()); err != nil || len(got) != 1 {
+			t.Fatalf("call %d: %+v, %v", i, got, err)
+		}
+	}
+	failing = true
+	if got, err := inv.Networks(context.Background()); err != nil || len(got) != 1 {
+		t.Errorf("cached: %+v, %v", got, err)
+	}
+	inv.ttl = 0
+	got, err := inv.Networks(context.Background())
+	if err == nil || len(got) != 1 || got[0].Name != "one" {
+		t.Errorf("with the daemon failing: %+v, %v; want the error and the last good list", got, err)
+	}
+}
+
+func TestNetworkInventoryWithoutASocketSaysWhy(t *testing.T) {
+	got, err := NewNetworkInventory("", time.Hour).Networks(context.Background())
+	if got != nil || !errors.Is(err, errNoSocket) {
+		t.Errorf("without a socket: %+v, %v; want no networks and errNoSocket", got, err)
+	}
+}

@@ -5,6 +5,11 @@ see `CONTRIBUTING.md` for the release flow.
 
 ## Unreleased
 
+- Subnet discovery now reads Docker networks through the daemon's socket
+  instead of shelling out to the `docker` CLI, so the discovery button works in
+  the VM container. It uses the same host interface list as the bridge gateway,
+  reports networks without a live interface as inactive, and says why a
+  discovery failed instead of answering a silent empty list.
 - Rate labels are now IN/OUT in the signal band and chart readouts. The route
   table uses the compact ↓/↑ glyphs, coloured to match their sparklines.
 - The chart tooltip's readout now puts each line on its own row instead of

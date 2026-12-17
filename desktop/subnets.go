@@ -192,7 +192,7 @@ func subnetOptions(ctx context.Context, fresh bool) ([]subnetOption, string) {
 func noteDiscovered(list []DockerSubnet) {
 	kept := make([]DockerSubnet, 0, len(list))
 	for _, n := range list {
-		kept = append(kept, DockerSubnet{Network: n.Network, Name: n.Name, Driver: n.Driver})
+		kept = append(kept, DockerSubnet{Network: n.Network, Name: n.Name, Driver: n.Driver, Active: n.Active})
 	}
 	subnetsMu.Lock()
 	discovered = kept

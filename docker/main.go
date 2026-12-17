@@ -168,7 +168,9 @@ func run(ctx context.Context, cfg *config) error {
 	if cfg.mode == serviceMode {
 		reconciler := NewAutoReconciler(dest, gateway)
 		reconciler.Start()
-		server := NewVMHTTPServer(reconciler, apiHost, cfg.httpPort, dataplane.NameNetstack, reporter, dockerapi.NewInventory(cfg.dockerSocket, inventoryTTL), gateway)
+		server := NewVMHTTPServer(reconciler, apiHost, cfg.httpPort, dataplane.NameNetstack, reporter,
+			dockerapi.NewInventory(cfg.dockerSocket, inventoryTTL), gateway,
+			dockerapi.NewNetworkInventory(cfg.dockerSocket, inventoryTTL))
 		if err := server.Start(); err != nil {
 			fmt.Printf("HTTP API 启动失败: %v（继续运行隧道）\n", err)
 		} else {

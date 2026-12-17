@@ -733,6 +733,10 @@ func (br *bridge) macOf(addr netip.Addr) (net.HardwareAddr, bool) {
 	return mac, ok
 }
 
+// HostInterfaces is the same interface list the gateway binds its bridges to,
+// so subnet discovery and the gateway agree on what exists on this host.
+func HostInterfaces() ([]Interface, error) { return hostInterfaces() }
+
 // hostInterfaces lists the host's interfaces that are up, have a MAC and an
 // IPv4 address: one entry per address.
 func hostInterfaces() ([]Interface, error) {

@@ -1,21 +1,31 @@
 package main
 
 import (
-	"github.com/junjiewwang/kiri-link/docker/internal/infra"
+	"context"
+	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"regexp"
 	"strings"
 	"sync"
+
+	"github.com/junjiewwang/kiri-link/docker/internal/dataplane"
+	"github.com/junjiewwang/kiri-link/docker/internal/dockerapi"
+	"github.com/junjiewwang/kiri-link/docker/internal/infra"
 )
 
 // BridgeInfo Docker 网桥信息
 type BridgeInfo struct {
-	Name      string `json:"name"`       // 网桥名称，如 br-abc123 或 docker0
-	Subnet    string `json:"subnet"`     // 子网 CIDR，如 172.18.0.0/16
-	NetworkID string `json:"network_id"` // Docker 网络 ID
+	Name      string `json:"name"`                // 网桥名称，宿主接口名或 Docker 网络名
+	Subnet    string `json:"subnet"`              // 子网 CIDR，如 172.18.0.0/16
+	NetworkID string `json:"network_id"`          // Docker 网络 ID
+	Interface string `json:"interface,omitempty"` // 命中时的宿主接口名
+	Active    bool   `json:"active"`              // 该 CIDR 是否有宿主接口地址落入
 }
+
+var errNoNetworkLister = errors.New("no docker socket configured")
 
 // MinikubeInfo Minikube 集群信息
 type MinikubeInfo struct {
@@ -85,8 +95,17 @@ func doKubectlCheck() bool {
 	return true
 }
 
+// NetworkLister lists the daemon's networks through its socket; nil means
+// none was mounted, and discovery says so instead of answering an empty list.
+type NetworkLister interface {
+	Networks(ctx context.Context) ([]dockerapi.Network, error)
+}
+
 // NetworkInfoProvider 网络信息提供者
-type NetworkInfoProvider struct{}
+type NetworkInfoProvider struct {
+	networks   NetworkLister
+	interfaces func() ([]dataplane.Interface, error) // nil: the real host interfaces
+}
 
 // GetPhysicalInterface 获取物理网卡名称（默认路由的出接口）
 func (n *NetworkInfoProvider) GetPhysicalInterface() string {
@@ -102,66 +121,57 @@ func (n *NetworkInfoProvider) GetPhysicalInterface() string {
 	return ""
 }
 
-// GetDockerBridges 获取所有 Docker 网桥信息（批量加速版）
-func (n *NetworkInfoProvider) GetDockerBridges() []BridgeInfo {
-	var bridges []BridgeInfo
-
-	// 获取所有 bridge 驱动网络 ID
-	out, err := infra.Combined("docker", "network", "ls", "-q", "--filter", "driver=bridge")
-	if err != nil || strings.TrimSpace(out) == "" {
-		return bridges
+// GetDockerBridges lists the daemon's bridge networks through its socket.
+// It uses the same host interface list the gateway binds bridges to, so a
+// derived br-<id> name is never needed; a network with no live interface is
+// still reported (with Active false) as discovery lists networks, not links.
+func (n *NetworkInfoProvider) GetDockerBridges() ([]BridgeInfo, error) {
+	if n.networks == nil {
+		return nil, errNoNetworkLister
 	}
-
-	networkIDs := strings.Split(strings.TrimSpace(out), "\n")
-	if len(networkIDs) == 0 {
-		return bridges
-	}
-
-	// 一次性 inspect 所有网络，减少子进程调用次数
-	// 使用逗号分隔多个 IPAM Config（IPv4+IPv6 双栈场景），避免多 CIDR 拼接为无效字符串
-	inspectFmt := `{{.ID}}|{{index .Options "com.docker.network.bridge.name"}}|{{range $i, $c := .IPAM.Config}}{{if $i}},{{end}}{{$c.Subnet}}{{end}}`
-	args := append([]string{"docker", "network", "inspect"}, networkIDs...)
-	args = append(args, "--format", inspectFmt)
-
-	out, err = infra.Combined(args...)
+	networks, err := n.networks.Networks(context.Background())
 	if err != nil {
-		return bridges
+		return nil, err
 	}
-
-	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
-		parts := strings.SplitN(line, "|", 3)
-		if len(parts) != 3 {
+	list := n.interfaces
+	if list == nil {
+		list = dataplane.HostInterfaces
+	}
+	ifaces, err := list()
+	if err != nil {
+		return nil, fmt.Errorf("host interfaces: %w", err)
+	}
+	var bridges []BridgeInfo
+	for _, network := range networks {
+		if network.Driver != "bridge" {
 			continue
 		}
-		nid := strings.TrimSpace(parts[0])
-		bridgeName := strings.TrimSpace(parts[1])
-		subnetRaw := strings.TrimSpace(parts[2])
-
-		if bridgeName == "" || bridgeName == "<no value>" {
-			idLen := 12
-			if len(nid) < idLen {
-				idLen = len(nid)
+		subnet := extractFirstIPv4CIDR(strings.Join(network.Subnets, ","))
+		prefix, err := netip.ParsePrefix(subnet)
+		if err != nil {
+			continue
+		}
+		name := network.Options["com.docker.network.bridge.name"]
+		active := false
+		var ifaceName string
+		for _, iface := range ifaces {
+			if prefix.Contains(iface.Address.Addr()) {
+				ifaceName, active = iface.Name, true
+				break
 			}
-			bridgeName = "br-" + nid[:idLen]
 		}
-
-		// 检查接口是否存在
-		if !n.InterfaceExists(bridgeName) {
-			continue
+		if name == "" {
+			name = ifaceName
 		}
-
-		// 从可能的多个 CIDR（逗号分隔）中提取第一个合法的 IPv4 CIDR
-		subnet := extractFirstIPv4CIDR(subnetRaw)
-		if subnet != "" {
-			bridges = append(bridges, BridgeInfo{
-				Name:      bridgeName,
-				Subnet:    subnet,
-				NetworkID: nid,
-			})
+		if name == "" {
+			name = network.Name
 		}
+		bridges = append(bridges, BridgeInfo{
+			Name: name, Subnet: prefix.String(), NetworkID: network.ID,
+			Interface: ifaceName, Active: active,
+		})
 	}
-
-	return bridges
+	return bridges, nil
 }
 
 // GetMinikubeInfo 获取 Minikube 信息（减少 docker 调用次数）

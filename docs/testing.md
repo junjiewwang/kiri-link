@@ -246,6 +246,31 @@ ES 模块验证序列、共享坐标与 `fmtRate()` 刻度。`chart.js` 的事�
 - 约 30 秒重推后 desired 为 9 routes + 1 pair、无 last_error，destinations 9 个；
   `172.18.0.5:8080` 返回 200（0.0063s）、`172.19.0.2:4318` 可达。
 
+## 子网发现改走 Docker socket 的检查（2026-12-17）
+
+`docker/internal/dockerapi` 的 `Networks()` 与 `NetworkInventory` 由
+unix socket fake（`daemon(t, handler)`）覆盖：只读 `GET /v1.24/networks`、
+IPAM 多 CIDR/Options/Labels 解析、TTL 缓存、失败保留上次好列表、无 socket 报错。
+`docker/control_test.go` 的 `TestGetDockerBridgesUsesTheSocketAndHostInterfaceAddresses`
+与 `TestDockerSubnetsAnswersBridgesAndWhyDiscoveryFailed` 覆盖 VM 侧。
+随 `(cd docker && go test -race -count=1 ./...)` 一起跑。
+
+- `GetDockerBridges()` 不再 shell 出 `docker network ls/inspect`，改为
+  `NetworkLister` 注入的 `dockerapi.NetworkInventory`；`NewVMHTTPServer` 用变参
+  `networks ...NetworkLister` 注入，16 个既有调用点签名不变。
+- 判定「有宿主接口」用 `dataplane.HostInterfaces()`（与 `gateway.refresh()` 同一把尺子）
+  检查 CIDR 是否 `Contains` 某接口地址，不再拼 `br-<id>` 再 `ip link show`；
+  Kiri 的 `kiriN` 与原生 Linux 的 `br-xxx`/`docker0` 都适用。
+- 网络没有活接口时**仍上报**，标 `active:false`（发现列的是网络不是链路）；
+  「自动发现 Docker 子网」结果里显示「暂无宿主接口」。
+- `/api/docker/subnets`：空结果是 `subnets: []` 而非 `null`；失败是
+  `ok:false` + `message` + `subnets: []`。Mac 侧 `discoverDockerSubnets()` 把
+  `message` 透传，`handleAPIConfigDiscover` 失败时不调用 `noteDiscovered()`，
+  前端用 warn notice 显示原因，不静默清空上次结果。
+- 真实验收：`/api/vm/docker/subnets` 返回真实 bridge 网段与 active 状态，
+  点「自动发现 Docker 子网」有输出、失败时显示原因；`/api/subnets` 的
+  `VM Docker 网桥`（priority 2）来源在点按钮后出现。
+
 ## 遗留测试问题
 
 - Linux 网关 wire 套件是继承来的环境敏感用例，根因未定位（见 `fix-registry.md`）。

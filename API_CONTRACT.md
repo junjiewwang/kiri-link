@@ -64,7 +64,7 @@ last_reconcile, last_error, unresolved}`.
 | GET/PUT | `/api/desired-state` | desired state |
 | GET | `/api/reconcile/status` | last reconcile result |
 | GET | `/api/docker/containers` | container inventory from the Docker socket |
-| GET | `/api/docker/subnets` | discovered bridge subnets |
+| GET | `/api/docker/subnets` | discovered bridge subnets from the Docker socket (with `active`: a host interface has an address in the CIDR); `ok=false` + `message` when discovery fails, `subnets: []` when empty |
 
 ## MCP
 

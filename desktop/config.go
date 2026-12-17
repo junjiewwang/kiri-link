@@ -257,7 +257,8 @@ type DockerSubnet struct {
 	Network string `json:"network"`
 	Name    string `json:"name"`
 	Driver  string `json:"driver"`
-	Added   bool   `json:"added"` // 是否已在配置中
+	Added   bool   `json:"added"`  // 是否已在配置中
+	Active  bool   `json:"active"` // 该网段是否有宿主接口地址落入
 }
 
 // configMu 配置文件读写锁，防止并发写入
@@ -486,11 +487,13 @@ func discoverDockerSubnets() ([]DockerSubnet, error) {
 
 	// 解析 VM 端返回的 JSON
 	var vmResp struct {
-		OK      bool `json:"ok"`
+		OK      bool   `json:"ok"`
+		Message string `json:"message"`
 		Subnets []struct {
 			Network string `json:"network"`
 			Name    string `json:"name"`
 			Driver  string `json:"driver"`
+			Active  bool   `json:"active"`
 		} `json:"subnets"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&vmResp); err != nil {
@@ -498,6 +501,9 @@ func discoverDockerSubnets() ([]DockerSubnet, error) {
 	}
 
 	if !vmResp.OK {
+		if vmResp.Message != "" {
+			return nil, fmt.Errorf("VM 端返回失败：%s", vmResp.Message)
+		}
 		return nil, fmt.Errorf("VM 端返回失败")
 	}
 
@@ -533,6 +539,7 @@ func discoverDockerSubnets() ([]DockerSubnet, error) {
 			Name:    s.Name,
 			Driver:  s.Driver,
 			Added:   added,
+			Active:  s.Active,
 		})
 	}
 

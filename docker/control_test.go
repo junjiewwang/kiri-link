@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 
@@ -285,5 +286,90 @@ func TestDockerContainersWithoutAListerSaysSo(t *testing.T) {
 	_, body := getJSON(t, s.handleDockerContainers, http.MethodGet, "/api/docker/containers")
 	if body["ok"] != false || body["error"] == nil || body["containers"] == nil {
 		t.Errorf("body = %v; want ok false, an error, and an empty listing", body)
+	}
+}
+
+type fakeNetworkLister struct {
+	list []dockerapi.Network
+	err  error
+}
+
+func (f *fakeNetworkLister) Networks(context.Context) ([]dockerapi.Network, error) {
+	return f.list, f.err
+}
+
+func fakeHostInterfaces(ifaces ...dataplane.Interface) func() ([]dataplane.Interface, error) {
+	return func() ([]dataplane.Interface, error) { return ifaces, nil }
+}
+
+func TestGetDockerBridgesUsesTheSocketAndHostInterfaceAddresses(t *testing.T) {
+	n := &NetworkInfoProvider{
+		networks: &fakeNetworkLister{list: []dockerapi.Network{
+			{ID: "a", Name: "shop_default", Driver: "bridge", Subnets: []string{"172.18.0.0/16"}},
+			{ID: "b", Name: "idle_default", Driver: "bridge", Subnets: []string{"172.20.0.0/16"}},
+			{ID: "c", Name: "dual_default", Driver: "bridge", Subnets: []string{"2001:db8::/64", "172.21.0.0/16"},
+				Options: map[string]string{"com.docker.network.bridge.name": "br-custom"}},
+			{ID: "d", Name: "host", Driver: "host"},
+		}},
+		interfaces: fakeHostInterfaces(
+			dataplane.Interface{Name: "kiri1", Address: netip.MustParsePrefix("172.18.0.1/16")},
+			dataplane.Interface{Name: "kiri4", Address: netip.MustParsePrefix("172.21.0.1/16")},
+		),
+	}
+	bridges, err := n.GetDockerBridges()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bridges) != 3 {
+		t.Fatalf("bridges = %+v; want three bridge networks, host driver left out", bridges)
+	}
+	if bridges[0].Subnet != "172.18.0.0/16" || !bridges[0].Active || bridges[0].Name != "kiri1" || bridges[0].Interface != "kiri1" {
+		t.Errorf("shop = %+v; want the real host interface, not br-<id>", bridges[0])
+	}
+	if bridges[1].Subnet != "172.20.0.0/16" || bridges[1].Active || bridges[1].Name != "idle_default" || bridges[1].Interface != "" {
+		t.Errorf("idle = %+v; want an inactive network still reported", bridges[1])
+	}
+	if bridges[2].Subnet != "172.21.0.0/16" || !bridges[2].Active || bridges[2].Name != "br-custom" {
+		t.Errorf("dual = %+v; want the first IPv4 CIDR and the named bridge", bridges[2])
+	}
+}
+
+func TestDockerSubnetsAnswersBridgesAndWhyDiscoveryFailed(t *testing.T) {
+	lister := &fakeNetworkLister{list: []dockerapi.Network{
+		{ID: "a", Name: "shop_default", Driver: "bridge", Subnets: []string{"172.18.0.0/16"}},
+		{ID: "b", Name: "idle_default", Driver: "bridge", Subnets: []string{"172.20.0.0/16"}},
+	}}
+	s := NewVMHTTPServer(nil, "127.0.0.1", 0, dataplane.NameNetstack, nil, nil, nil, lister)
+	s.network.interfaces = fakeHostInterfaces(dataplane.Interface{
+		Name: "kiri1", Address: netip.MustParsePrefix("172.18.0.1/16"),
+	})
+	_, body := getJSON(t, s.handleDockerSubnets, http.MethodGet, "/api/docker/subnets")
+	subnets, _ := body["subnets"].([]interface{})
+	if body["ok"] != true || len(subnets) != 2 {
+		t.Fatalf("body = %v; want both bridge networks", body)
+	}
+	first, _ := subnets[0].(map[string]interface{})
+	second, _ := subnets[1].(map[string]interface{})
+	if first["network"] != "172.18.0.0/16" || first["name"] != "kiri1" || first["active"] != true ||
+		second["network"] != "172.20.0.0/16" || second["name"] != "idle_default" || second["active"] != false {
+		t.Errorf("subnets = %v; want the interface name and the inactive network", subnets)
+	}
+
+	// An empty answer is a list, not a null, and the reason is visible.
+	lister.list = nil
+	_, body = getJSON(t, s.handleDockerSubnets, http.MethodGet, "/api/docker/subnets")
+	if body["ok"] != true || body["subnets"] == nil {
+		t.Errorf("empty body = %v; want ok true and an empty list", body)
+	}
+	lister.err = errors.New("docker socket: refused")
+	_, body = getJSON(t, s.handleDockerSubnets, http.MethodGet, "/api/docker/subnets")
+	if body["ok"] != false || body["message"] != "docker socket: refused" || body["subnets"] == nil {
+		t.Errorf("failed body = %v; want ok false, the reason and an empty list", body)
+	}
+
+	without := NewVMHTTPServer(nil, "127.0.0.1", 0, dataplane.NameNetstack, nil, nil, nil)
+	_, body = getJSON(t, without.handleDockerSubnets, http.MethodGet, "/api/docker/subnets")
+	if body["ok"] != false || body["message"] == nil {
+		t.Errorf("without a socket = %v; want ok false and a reason", body)
 	}
 }

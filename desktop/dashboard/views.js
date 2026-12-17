@@ -162,6 +162,7 @@ export function renderConfig() {
 
   const discovered = (ui.discover?.networks || []).map(n =>
     `<div class="row"><span>${esc(n.network)} · ${esc(n.name)}</span>` +
+    (n.active ? '' : '<span class="hint">暂无宿主接口</span>') +
     (n.added ? '<span class="hint">已配置</span>' :
       `<button class="btn" data-act="add-discovered" data-network="${esc(n.network)}">加入路由</button>`) + `</div>`).join('');
   const discoverNotice = ui.discover
@@ -188,7 +189,7 @@ export function renderConfig() {
   const routesBody = `<div class="consistency"><div class="row">` +
     `<span class="hint" data-live="route.summary">${esc(`配置 ${cons.conf.length} · VM 生效 ${cons.prefixes.length} · 系统路由 ${cons.sysOk}/${cons.conf.length} 正常`)}</span></div></div>` +
     `<div class="row" style="margin:12px 0"><button class="btn" data-act="discover">自动发现 Docker 子网</button></div>` +
-    (discoverNotice ? `<div class="notice">${discoverNotice}</div>` : '') + routes +
+    (discoverNotice ? `<div class="notice${ui.discover?.ok === false ? ' warn' : ''}">${discoverNotice}</div>` : '') + routes +
     `<div class="hint" style="margin-top:8px">速率 = 宿主机 ↔ 该网段 · 15 秒平均 · 自动单位 · IN/OUT 共用 Y 轴 · 不含子网间/内核转发流量</div>` +
     `<div class="row" style="margin-top:12px">` + input('cfgRoute', '', '172.17.0.0/16') +
     `<label class="hint"><input type="checkbox" data-field="cfgRouteExpose"${ui.forms.cfgRouteExpose ? ' checked' : ''}> expose</label>` +

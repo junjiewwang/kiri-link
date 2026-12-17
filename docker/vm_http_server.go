@@ -55,7 +55,9 @@ type VMHTTPServer struct {
 
 // NewVMHTTPServer creates the VM API server.
 // dataPlane names the data plane; stats, containers and gateway may be nil.
-func NewVMHTTPServer(reconciler *AutoReconciler, localIP string, port int, dataPlane string, stats DataPlaneSource, containers ContainerLister, gateway GatewaySource) *VMHTTPServer {
+// networks is optional: the existing callers need no change, and a VM without
+// a mounted socket reports why discovery failed instead of an empty list.
+func NewVMHTTPServer(reconciler *AutoReconciler, localIP string, port int, dataPlane string, stats DataPlaneSource, containers ContainerLister, gateway GatewaySource, networks ...NetworkLister) *VMHTTPServer {
 	// A nil gateway may come as a typed nil pointer, which in an interface is
 	// not nil: it is taken as the nil it means.
 	if g, ok := gateway.(*dataplane.Gateway); ok && g == nil {
@@ -97,8 +99,16 @@ func NewVMHTTPServer(reconciler *AutoReconciler, localIP string, port int, dataP
 		stats:      stats,
 		containers: containers,
 		gateway:    gateway,
+		network:    NetworkInfoProvider{networks: firstNetworkLister(networks)},
 		history:    history,
 	}
+}
+
+func firstNetworkLister(networks []NetworkLister) NetworkLister {
+	if len(networks) > 0 {
+		return networks[0]
+	}
+	return nil
 }
 
 // Start starts the API in a goroutine.
@@ -343,9 +353,17 @@ func (s *VMHTTPServer) handleDockerSubnets(w http.ResponseWriter, r *http.Reques
 		Network string `json:"network"`
 		Name    string `json:"name"`
 		Driver  string `json:"driver"`
+		Active  bool   `json:"active"`
 	}
-	var subnets []SubnetInfo
-	for _, b := range s.network.GetDockerBridges() {
+	subnets := make([]SubnetInfo, 0)
+	bridges, err := s.network.GetDockerBridges()
+	if err != nil {
+		s.writeJSON(w, http.StatusOK, map[string]interface{}{
+			"ok": false, "message": err.Error(), "subnets": subnets,
+		})
+		return
+	}
+	for _, b := range bridges {
 		_, ipNet, err := net.ParseCIDR(b.Subnet)
 		if err != nil {
 			if debug {
@@ -353,7 +371,9 @@ func (s *VMHTTPServer) handleDockerSubnets(w http.ResponseWriter, r *http.Reques
 			}
 			continue
 		}
-		subnets = append(subnets, SubnetInfo{Network: ipNet.String(), Name: b.Name, Driver: "bridge"})
+		subnets = append(subnets, SubnetInfo{
+			Network: ipNet.String(), Name: b.Name, Driver: "bridge", Active: b.Active,
+		})
 	}
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{"ok": true, "subnets": subnets})
 }
