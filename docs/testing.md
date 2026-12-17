@@ -303,29 +303,48 @@ IPAM 多 CIDR/Options/Labels 解析、TTL 缓存、失败保留上次好列表�
 
 ## 容器清单按子网分组的检查（2026-12-17）
 
-`model.js` 的 `containerNetworks()` / `containerGroups()` 可用 Node 直接导入，
-用线上 `/api/containers` 与 `/api/vm/dataplane/status` 验证；预览页 CDP 验收
-表格结构、搜索与交互。随 `make check` 与目标 `check-frontend` 一起跑。
+`model.js` 的 `containerNetworks()` / `containerPrimaryNetwork()` /
+`containerGroups()` 可用 Node 直接导入，用线上 `/api/containers` 与
+`/api/vm/dataplane/status` 验证；预览页 CDP 验收表格结构、搜索与交互。
+随 `make check` 与目标 `check-frontend` 一起跑。
 
 - 容器清单只有 `addresses`（IPv4 列表）没有网络名，分组靠
   `ipInPrefix()` 把每个地址匹配到 `consistency().prefixes`
-  （即 `ui.dataplane.destinations`）中的**最长前缀**；多网卡容器属于多个组。
-- `containerStatus()` 与分组共用同一个 `containerNetworks()`，避免"分组在
-  172.21、状态 badge 却说未在路由网段内"；相比原来只看第一个地址，多网卡
-  判定更准（summary 的"可按名字访问"计数随之变化）。
-- `containerGroups()` 按 VM 的放行前缀顺序分组，空组不渲染；「未匹配网段」与
+  （即 `ui.dataplane.destinations`）中的**最长前缀**。
+- **主网段** = `containerView.Address`（VM 的 `addressFor()` 选出的第一个落在
+  放行网段内的地址、后端据此定 status 与 DNS 记录）所在的最长前缀；
+  `containerGroups()` 按 VM 前缀顺序**互斥**分组，每个容器只出现一次，
+  其它网段挂在该行的 `otherNetworks` 上，空组不渲染；「未匹配网段」与
   「host 网络 / 无地址」放最后；组标题带网桥名（由
   `canonicalCIDR(gateway.bridges[].address)` 归属）与组内容器数。
+- `containerStatus()` 用同一个 `containerPrimaryNetwork()` 判定，避免
+  "主网段未匹配、badge 却显示可解析"；旧 VM 镜像缺 address 时的兼容仍由
+  前端重算保留（不直接读 `c.status`）。
 - 形态：单个 `table.roster` 内插 `<tr class="roster-group"><td colspan="4">`，
   加一条 `.roster-group` CSS；表头 sticky、4 列宽度（30/14/42/14）、
   `ui.search` 先过滤再分组、`显示 N / 共 M`、名字 chip 与状态 badge 全部不变。
   后端/API 契约、`regions.js` 的 shape、`dockerapi` 均未改。
-- Node 验收：线上 7 容器 → `172.18.0.0/16 (kiri1) 4`、`172.21.0.0/16 2`、
-  `host 网络/无地址 1`，总数守恒；重叠 CIDR 用例 `172.18.0.9` 在 `/16` 与
-  `/24` 中选 `/24`；多网卡 `172.18.0.9 + 10.1.2.3` 同时进两组。
-- CDP 验收：3 个组行 `colspan=4`、色值 `--signal`；7 个数据行、13 个名字
-  chip、7 个状态 badge；搜索 `metronome` 后只剩 `172.21.0.0/16 · 2 个容器`、
-  `显示 2 / 共 7`；控制台 0 条 error。
+- Node 验收：线上容器分组总数守恒；重叠 CIDR 用例 `172.18.0.9` 在 `/16` 与
+  `/24` 中选 `/24`；多网卡容器只进 1 个组、1 行，其余网段在 `otherNetworks`。
+- CDP 验收：组行 `colspan=4`、色值 `--signal`；数据行数 = 容器数、名字 chip
+  与状态 badge 齐全；搜索 `metronome` 后只剩对应组、计数同步；控制台 0 条 error。
+
+## 主网段 + 标注其它网段的检查（2026-12-17）
+
+- `views.js` 的 `rowOf()` 在**地址列**加一条 `.roster-sub`（复用已有样式，
+  无 CSS 改动）：`另在 172.21.0.0/16`；其它网段超过 3 个时显示
+  `另在 N 个网段`，全文放 `title`。这一列与名字列的 `service / project`
+  副标题同款样式。
+- 搜索仍匹配 `c.addresses` 全部地址，所以搜"其它网段"的 IP 仍能找到该容器，
+  只是显示在主网段组里并带标注；`ui.search`、`regions.js` shape、
+  后端/API 契约、`dockerapi` 均未改。
+- Node 验收：线上 8 容器 → `172.17 1`、`172.18 (kiri1) 4`、`172.21 2`、
+  `host 1`，总数 8/8；多网卡 `address=172.18.0.9` + 5 个其它地址 →
+  `primary=172.18.0.0/24`、分组数 1、组内行数 1、`otherNetworks` 5 个。
+- CDP 验收：线上单网卡数据组行/列宽 `[171.3,79.9,239.8,80]`/sticky/chip/
+  badge/`显示 8 / 共 8` 不变、`另在` 标注 0 条；注入 2 个网段时标注
+  `另在 172.21.0.0/16` 且 title 相同，注入 5 个网段时标注
+  `另在 4 个网段` 且 title 为 4 个完整 CIDR；两次都只有 1 个组、1 行。
 
 ## 遗留测试问题
 

@@ -59,25 +59,34 @@ export function containerNetworks(container, prefixes = consistency().prefixes) 
   return [...new Set(best.values())];
 }
 
-// containerGroups groups the containers that survived the search: by routed
-// prefix in the VM's order, then the unmatched and host-network ones. Empty
-// groups are left out, and a group's bridge is the one the gateway opened for
-// that prefix, when there is one.
+// containerPrimaryNetwork is the routed network of the address the VM picked
+// for DNS (containerView.Address, addressFor). It is the one place a container
+// belongs in the roster; the others are only noted on its row.
+export function containerPrimaryNetwork(container, prefixes = consistency().prefixes) {
+  const address = container?.address || (container?.addresses || [])[0];
+  if (!address) return '';
+  return containerNetworks({ addresses: [address] }, prefixes)[0] || '';
+}
+
+// containerGroups groups the containers that survived the search: by their
+// primary routed prefix in the VM's order, then the unmatched and host-network
+// ones. A container appears exactly once; the other networks it is on are
+// carried on its row as otherNetworks. Empty groups are left out.
 export function containerGroups(containers, prefixes = consistency().prefixes) {
   const bridgeOf = new Map((ui.dataplane?.gateway?.bridges || [])
     .map(b => [canonicalCIDR(b.address), b.name]));
   const groups = new Map(prefixes.map(p => [p, []]));
   const unmatched = [], host = [];
   for (const c of containers) {
-    const nets = containerNetworks(c, prefixes);
-    if (!nets.length) {
-      ((c.addresses || []).length ? unmatched : host).push(c);
+    const primary = containerPrimaryNetwork(c, prefixes);
+    const others = containerNetworks(c, prefixes).filter(n => n !== primary);
+    const item = others.length ? { ...c, otherNetworks: others } : c;
+    if (!primary) {
+      ((c.addresses || []).length ? unmatched : host).push(item);
       continue;
     }
-    for (const net of nets) {
-      if (!groups.has(net)) groups.set(net, []);
-      groups.get(net).push(c);
-    }
+    if (!groups.has(primary)) groups.set(primary, []);
+    groups.get(primary).push(item);
   }
   const named = [...groups].filter(([, cs]) => cs.length)
     .map(([cidr, cs]) => ({ key: cidr, label: cidr, bridge: bridgeOf.get(cidr) || '', containers: cs }));

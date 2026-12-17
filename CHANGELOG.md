@@ -5,6 +5,9 @@ see `CONTRIBUTING.md` for the release flow.
 
 ## Unreleased
 
+- Containers now appear in exactly one subnet group: the network of the
+  address the VM picked for DNS. Other routed networks are noted on the row,
+  with a truncated label and full list on hover for large numbers of networks.
 - The container roster is now grouped by routed subnet, with the bridge name
   and container count in each group heading. Addresses are matched to the
   longest routed prefix, so the status badge and the groups agree for

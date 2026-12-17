@@ -4,7 +4,7 @@
 import { ui, esc, badge, dash, table, emptyState, canonicalCIDR, sparkline } from './core.js';
 import {
   statusLabels, containerResolvable,   containerHostNetwork, containerOutsideOfRouting,
-  consistency, subnetOptions, containerNetworks, containerGroups,
+  consistency, subnetOptions, containerPrimaryNetwork, containerGroups,
   SHORT_STATE, PAIR_STATES, trafficInSeries, trafficOutSeries,
   trafficCeiling, pairKey, pairForwardSeries, pairReverseSeries, pairCeiling,
 } from './model.js';
@@ -258,7 +258,7 @@ export function renderConfig() {
 function containerStatus(c, prefixes) {
   const addresses = c.addresses || [];
   if (addresses.length === 0) return containerHostNetwork;
-  return containerNetworks(c, prefixes).length ? containerResolvable : containerOutsideOfRouting;
+  return containerPrimaryNetwork(c, prefixes) ? containerResolvable : containerOutsideOfRouting;
 }
 
 const statusSymbols = {
@@ -296,10 +296,14 @@ export function renderContainers() {
     const sub = [c.service, c.project].filter(Boolean).join(' / ');
     const chips = (c.names || []).map(n =>
       `<button class="name-chip" data-act="copy-name" data-name="${esc(n)}" title="${esc(n)}" aria-label="复制 ${esc(n)}">${esc(n)}</button>`).join('');
+    const others = c.otherNetworks || [];
+    const otherTitle = others.join('、');
+    const otherText = others.length > 3 ? `另在 ${others.length} 个网段` : `另在 ${otherTitle}`;
     return `<tr>` +
       `<td><div class="roster-main" title="${esc(c.name)}">${esc(c.name)}</div>` +
       (sub ? `<div class="roster-sub" title="${esc(sub)}">${esc(sub)}</div>` : '') + `</td>` +
-      `<td>${dash(c.address || (c.addresses || []).join(', '))}</td>` +
+      `<td>${dash(c.address || (c.addresses || []).join(', '))}` +
+      (others.length ? `<div class="roster-sub" title="另在 ${esc(otherTitle)}">${esc(otherText)}</div>` : '') + `</td>` +
       `<td><div class="name-chips">${chips || dash('')}</div></td>` +
       `<td>${badge(status, `${statusSymbols[status] || ''} ${(data.status_labels || {})[status] || status}`)}</td></tr>`;
   };
