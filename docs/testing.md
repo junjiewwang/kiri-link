@@ -271,6 +271,36 @@ IPAM 多 CIDR/Options/Labels 解析、TTL 缓存、失败保留上次好列表�
   点「自动发现 Docker 子网」有输出、失败时显示原因；`/api/subnets` 的
   `VM Docker 网桥`（priority 2）来源在点按钮后出现。
 
+## 网关诊断信息归位到拓扑 hover 的检查（2026-12-17）
+
+`desktop/dashboard/views.js` 的 `topologyData()` 可用 Node 直接导入验证节点/边
+`detail`，预览页用 Cytoscape 的 `_cyreg.cy` 取 `renderedPosition()` 派发
+`mousemove` 触发真实 hover，随 `node --check` 与 CDP 验收一起跑。
+
+- 删除 `diagnostics.js` 的 `gatewayBody()` 与 `DIAGNOSTIC_PANELS` 的 gateway 项；
+  清掉 `model.js` 的 `gw.bridge.<name>` 展开、`regions.js` 的
+  `DIAGNOSTIC_SHAPE` 中 `'gateway'`、无用的 `fmt`/`PAIR_STATES` import。
+  抽屉只剩目的策略/链路剖面/能力状态/已知边界（按 tab 过滤）。
+- 节点 `detail` 增：`错误：${gw.errors[cidr]}`（有才加）、
+  `网关桥：name · address · MTU`（按 `canonicalCIDR(b.address)` 归到节点）、
+  `可达：前 3 个 CIDR … 共 M 个`（截断防 O(N²) 文本）；保留来源/VM 放行/规则/方向检验。
+- 边 `detail` 增：`.slice(0,90)` → 240 字符上限（现有最长 evidence 96 字符）、
+  `SHORT_STATE` → `PAIR_STATES[state][0]` 长标签（画布/图例仍用短标签）、
+  `检验中`（`testing`）、空 evidence 用「还没有连接来检验它」占位；
+  保留 `时间` 与「点击这条边可复测」。
+- `.topo-tooltip` 的 `max-height` 180 → 240px；`topology.js` 不动，仍是
+  `textContent` 纯文本、`pointer-events:none`、`role=tooltip`、`Escape` 关闭，
+  复测仍走 `tap edge[?reprobe]` → `actions['gateway-reprobe']`。
+- `detail` 只含低频字段（errors/bridge/evidence/since/testing/state），
+  不含 `gw.stats` 与 `gateway.traffic` 累计字节（每轮询变会让
+  `syncTopology` 的 `stable(data)` 签名变化、重建画布并隐藏 tooltip）；
+  速率仍由 iptables 表双线列与 `chart-tooltip` 承担。
+- CDP 验收：`#panelDiag-gateway` 不存在、抽屉 3 个 panel（config tab）在；
+  节点 hover 8 行 / 149px、含 `网关桥`/`可达`；边 hover 4 行 / 85px、
+  含长标签与依据占位；注入 errors 后节点出现 9 行并含错误文本；
+  `syncTopology` 两次同数据 `cy` 实例不变；`reprobe` 标志为 true；
+  tooltip `max-height=240px`；控制台 0 条 error。
+
 ## 遗留测试问题
 
 - Linux 网关 wire 套件是继承来的环境敏感用例，根因未定位（见 `fix-registry.md`）。

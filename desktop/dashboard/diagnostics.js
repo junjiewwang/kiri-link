@@ -2,9 +2,9 @@
 // the panels relevant to the active tab. Panels are data: each declares its
 // tabs, visibility and attention condition, so adding one needs no new branch
 // in a render function.
-import { ui, esc, fmt } from './core.js';
+import { ui, esc } from './core.js';
 import { panel, flags, flowNode } from './primitives.js';
-import { consistency, PAIR_STATES } from './model.js';
+import { consistency } from './model.js';
 
 function flowBody() {
   const dp = ui.dataplane || {}, stats = dp.stats || {};
@@ -41,29 +41,6 @@ function capabilitiesBody() {
   ]);
 }
 
-// Each network pair with what the gateway decided of it: the direct answer to
-// "why don't these two networks reach each other".
-function gatewayBody() {
-  const gw = ui.dataplane?.gateway;
-  if (!gw) return '';
-  const pairs = gw.pairs || [], bridges = gw.bridges || [];
-  const pairRows = pairs.length
-    ? pairs.map(p => {
-      const [label, cls] = PAIR_STATES[p.state] || [p.state, 'muted'];
-      return `<div class="row" style="justify-content:space-between;gap:10px">` +
-        `<span class="consistency">${esc(p.from)} → ${esc(p.to)}</span>` +
-        `<span class="badge ${cls}">${esc(label)}${p.testing ? ' · 检验中' : ''}</span></div>` +
-        `<div class="hint">${esc(p.evidence || '还没有连接来检验它')}${p.since ? ` · ${esc(p.since)}` : ''}</div>` +
-        `<button class="link-btn" data-act="gateway-reprobe" data-from="${esc(p.from)}" data-to="${esc(p.to)}">复测（下一个连接重新检验）</button>`;
-    }).join('<div style="height:10px"></div>')
-    : '<div class="hint">策略里没有网段对：在路由管理里添加 iptables A+B，两个网段的容器才能互访。</div>';
-  const errors = Object.entries(gw.errors || {}).map(([k, v]) => `<div class="notice warn">${esc(k)}：${esc(v)}</div>`).join('');
-  const served = bridges.length ? flags(bridges.map(b => [b.name, `gw.bridge.${b.name}`])) : '';
-  return (!gw.running ? '<div class="notice warn">网关没有在运行</div>' : '') + errors +
-    pairRows + (served ? '<div class="hint" style="margin-top:10px">各网桥：地址 · 可达网段 · TCP 会话 / UDP 流 / 转发的 ping</div>' + served : '') +
-    `<div class="hint" style="margin-top:8px">每 ${esc(gw.reprobe)} 重新检验一次；帧 ${fmt(gw.stats?.frames)} · 进协议栈 ${fmt(gw.stats?.to_stack)} · 暂扣检验 ${fmt(gw.stats?.held)} · 找不到 MAC 丢弃 ${fmt(gw.stats?.no_mac)} · 发送失败 ${fmt(gw.stats?.send_errors)}</div>`;
-}
-
 const BOUNDARIES = ['隧道 MTU 1400，仅 IPv4；入站分片直接丢弃',
   'ping 需要 NET_RAW 或非特权 ping 套接字',
   '容器看到的来源是网桥网关，不是 Mac',
@@ -87,15 +64,6 @@ const DIAGNOSTIC_PANELS = [
   {
     id: 'capabilities', title: '能力状态', tabs: ['config', 'containers'], render: capabilitiesBody,
     attention: () => !ui.vm?.vm_reachable || !!dp().echo_relay_off,
-  },
-  {
-    id: 'gateway', title: '网桥网关（容器跨网段互通）', tabs: ['config', 'containers'],
-    render: gatewayBody, visible: () => !!dp().gateway,
-    attention: () => {
-      const gw = dp().gateway;
-      return !!gw && (!gw.running || Object.keys(gw.errors || {}).length > 0 ||
-        (gw.pairs || []).some(p => p.state === 'rejected' || p.state === 'forwarded'));
-    },
   },
   { id: 'boundaries', title: '已知边界', tabs: ['config'], render: boundariesBody },
 ];

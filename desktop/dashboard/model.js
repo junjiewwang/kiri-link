@@ -212,8 +212,6 @@ export function liveValues() {
     'cap.dns': dns.enabled ? (dns.listening ? `运行中 .${dns.suffix}` : (dns.start_error || '未运行')) : '未启用',
     'cap.vm': ui.vm?.vm_reachable ? '可达' : '不可达',
     'cap.time': dp.time || '--',
-    ...(Object.fromEntries(((dp.gateway || {}).bridges || []).map(b => [`gw.bridge.${b.name}`,
-      `${b.address} · 可达 ${(b.destinations || []).join(', ') || '无'} · TCP ${Math.max(0, (b.stats?.tcp_sessions || 0) - (b.stats?.tcp_closed || 0))} 活跃 / UDP ${Math.max(0, (b.stats?.udp_sessions || 0) - (b.stats?.udp_closed || 0))} 活跃 · ping ${fmt(b.stats?.echo_relayed)}`]))),
     'policy.count': `${cons.prefixes.length} 个前缀`,
     'policy.state': cons.aligned ? '与配置一致' : `待收敛：VM 缺少 ${cons.missing.length}，VM 多出 ${cons.extra.length}`,
     'policy.reconcile': `最近收敛 ${rec.last_reconcile || '--'}${rec.last_error ? ` · 错误 ${rec.last_error}` : ''}`,

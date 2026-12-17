@@ -5,6 +5,11 @@ see `CONTRIBUTING.md` for the release flow.
 
 ## Unreleased
 
+- Removed the duplicate "bridge gateway" diagnostics panel: pair states,
+  evidence, timestamps and retest now live on the topology edges' hover tooltip,
+  while network errors and bridge details live on the nodes' tooltip. The
+  tooltip's height limit grew to 240px. The remaining diagnostics panels are
+  unchanged.
 - Subnet discovery now reads Docker networks through the daemon's socket
   instead of shelling out to the `docker` CLI, so the discovery button works in
   the VM container. It uses the same host interface list as the bridge gateway,

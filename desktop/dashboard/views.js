@@ -4,7 +4,7 @@
 import { ui, esc, badge, dash, table, emptyState, ipInPrefix, canonicalCIDR, sparkline } from './core.js';
 import {
   statusLabels, containerResolvable,   containerHostNetwork, containerOutsideOfRouting,
-  consistency, subnetOptions, SHORT_STATE, trafficInSeries, trafficOutSeries,
+  consistency, subnetOptions, SHORT_STATE, PAIR_STATES, trafficInSeries, trafficOutSeries,
   trafficCeiling, pairKey, pairForwardSeries, pairReverseSeries, pairCeiling,
 } from './model.js';
 import { input, panel, rosterEmpty, configRows, selectField } from './primitives.js';
@@ -49,6 +49,8 @@ export function renderRoutes() {
 export function topologyData(rules, options = []) {
   const gw = ui.dataplane?.gateway;
   const gwPairs = gw?.pairs || [];
+  const gwErrors = gw?.errors || {};
+  const gwBridges = gw?.bridges || [];
   const byCIDR = new Map(options.map(o => [o.cidr, o]));
   const effective = new Set(consistency().prefixes);
   const endpoints = new Set();
@@ -68,11 +70,16 @@ export function topologyData(rules, options = []) {
     const plus = related.filter(r => r.action !== 'disconnect').length;
     const dirs = gwPairs.filter(p => canonicalCIDR(p.from) === cidr)
       .map(p => `  → ${canonicalCIDR(p.to)}：${SHORT_STATE[p.state] || '未检验'}`);
+    const br = gwBridges.find(b => canonicalCIDR(b.address) === cidr);
+    const reach = br?.destinations || [];
     return {
       cidr, index: String(i + 1).padStart(2, '0'), position: position(i, cidrs.length),
       effective: effective.has(cidr), source: o?.source || '', bridge: o?.label || '',
       detail: [`网段 ${cidr}`, `来源：${o?.source || '—'}${o?.label ? ` (${o.label})` : ''}`,
         `VM 放行：${effective.has(cidr) ? '已生效' : '未生效'}`, `规则：+ ${plus} / − ${related.length - plus}`,
+        ...(gwErrors[cidr] ? [`错误：${gwErrors[cidr]}`] : []),
+        ...(br ? [`网关桥：${br.name} · ${br.address} · MTU ${br.mtu}`] : []),
+        ...(reach.length ? [`可达：${reach.slice(0, 3).join(', ')}${reach.length > 3 ? ` … 共 ${reach.length} 个` : ''}`] : []),
         ...(dirs.length ? ['方向检验：', ...dirs] : [])].join('\n'),
     };
   });
@@ -91,12 +98,13 @@ export function topologyData(rules, options = []) {
       const probe = gwPairs.find(p => canonicalCIDR(p.from) === from && canonicalCIDR(p.to) === to);
       const state = probe?.state || 'untested';
       const label = SHORT_STATE[state] || '未检验';
-      const evidence = (probe?.evidence || '').slice(0, 90);
+      const evidence = (probe?.evidence || '').slice(0, 240);
       edges.push({
         id: `${direction}|${a}|${b}`, from, to, connected: true, direction, state, label,
         reprobe: !!gw?.running,
-        detail: [`${from} → ${to}`, `+ 双向互通 · ${label}`,
-          ...(evidence ? [`依据：${evidence}`] : []),
+        detail: [`${from} → ${to}`, `+ 双向互通 · ${(PAIR_STATES[state] || [state])[0]}`,
+          `依据：${evidence || '还没有连接来检验它'}`,
+          ...(probe?.testing ? ['检验中：下一个连接正在被暂扣判定'] : []),
           ...(probe?.since ? [`时间：${probe.since}`] : []),
           '点击这条边可复测'].join('\n'),
       });

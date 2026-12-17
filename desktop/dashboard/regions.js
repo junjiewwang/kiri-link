@@ -48,7 +48,7 @@ export function shape() {
   };
 }
 
-const DIAGNOSTIC_SHAPE = ['tab', 'dp', 'off', 'prefixes', 'gateway', 'dropFlags',
+const DIAGNOSTIC_SHAPE = ['tab', 'dp', 'off', 'prefixes', 'dropFlags',
   'confRoutes', 'sysRoutes', 'dns', 'reconcile', 'vm'];
 const pick = (s, keys) => Object.fromEntries(keys.map(k => [k, s[k]]));
 
