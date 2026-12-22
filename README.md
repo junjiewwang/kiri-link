@@ -61,7 +61,7 @@ flowchart LR
   end
 
   subgraph vm["Kiri VM（docker context kiri）"]
-    relay["UDP 代发 :2521<br/>需合入 Kiri PR 1329"]
+    relay["UDP 代发 :2521<br/>Kiri 0.3.4 起内置"]
     vmb["kiri-link-vm（--network host）"]
     ns["netstack 用户态栈<br/>TCP/UDP/ICMP 本地终结"]
     gw["网桥网关<br/>iptables 网段对"]
@@ -87,19 +87,16 @@ flowchart LR
 `kiri-link.conf` 是唯一策略来源，dashboard 与 MCP 只是读写这套状态的操作面。
 细节见 `ARCHITECTURE.md` 与 `API_CONTRACT.md`。
 
-**适不适合你**：需要 macOS + Kiri 且已合入
-[#1329](https://github.com/libracoder/kiri/pull/1329)；只处理 IPv4，
+**适不适合你**：需要 macOS + Kiri 0.3.4 及以上；只处理 IPv4，
 原生 Linux Docker、IPv6 与 IP 分片未验证或未实现，dashboard/VM API/MCP 只连回环且无鉴权
 （见 `LIMITATIONS.md`）。
 
 ## 快速开始（Kiri）
 
-**硬性前置条件：Kiri 必须合入
-[libracoder/kiri#1329](https://github.com/libracoder/kiri/pull/1329) 才能使用 Kiri Link。**
-该 PR 提供 `host.docker.internal` 的 UDP 代发；连接器两端靠 UDP 隧道通信，未合入的
-Kiri 构建无法把隧道数据转发到 Mac 回环，隧道就起不来。PR 目前
-`mergeable_state=blocked`（需维护者批准 CI）。另需 `docker context kiri` 本机 socket
-可用，依赖细节见 `KIRI_COMPATIBILITY.md`。
+**硬性前置条件：Kiri 必须是 0.3.4 及以上才能使用 Kiri Link。**
+0.3.4 起提供 `host.docker.internal` 的 UDP 代发；连接器两端靠 UDP 隧道通信，低于
+0.3.4 的 Kiri 构建无法把隧道数据转发到 Mac 回环，隧道就起不来。另需
+`docker context kiri` 本机 socket 可用，依赖细节见 `KIRI_COMPATIBILITY.md`。
 
 ```bash
 # 1) 部署 VM 端连接器（健康检查失败自动回滚）
