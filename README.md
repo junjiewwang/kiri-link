@@ -27,44 +27,6 @@ Kiri 解决了「在 Mac 上跑容器」，但它的转发防火墙会丢掉内�
 | Dashboard | 路由校验、容器清单、子网拓扑、网关状态、按网段速率（15 秒平均、自动单位）（`/`，仅回环） |
 | MCP | `kiri-link mcp` 暴露 11 个 stdio 工具，供 IDE/Agent 查询与写入 |
 
-## 快速开始（Kiri）
-
-**硬性前置条件：Kiri 必须是 0.3.4 及以上才能使用 Kiri Link。**
-0.3.4 起提供 `host.docker.internal` 的 UDP 代发；连接器两端靠 UDP 隧道通信，低于
-0.3.4 的 Kiri 构建无法把隧道数据转发到 Mac 回环，隧道就起不来。另需
-`docker context kiri` 本机 socket 可用，依赖细节见 `KIRI_COMPATIBILITY.md`。
-
-```bash
-# 1) 部署 VM 端连接器（健康检查失败自动回滚）
-bash deploy/deploy-kiri.sh                 # 从源码本地构建
-# 或直接用已发布的镜像，无需本地构建：
-bash deploy/deploy-kiri.sh --image=ghcr.io/junjiewwang/kiri-link-vm:v0.1.0
-
-# 2) 安装宿主机端（自有 tap）
-brew tap junjiewwang/tap
-brew trust junjiewwang/tap          # Homebrew 默认要求信任非官方 tap
-brew install kiri-link
-sudo brew services start kiri-link # root 服务，需要 TUN 权限
-
-# 3) 配置放行网段 / 互通规则（示例）
-#    /opt/homebrew/etc/kiri-link.conf
-#      route 172.17.0.0/16
-#      route 172.18.0.0/16
-#      iptables 172.17.0.0/16+172.18.0.0/16
-#      container-dns docker
-```
-
-打开 `http://127.0.0.1:2521/` 看 dashboard。Agent 接入用 `kiri-link mcp -port 2521`
-（stdio，无鉴权，只连回环；配置示例见 `API_CONTRACT.md`）。
-
-### 从旧项目迁移
-
-新项目使用新的配置文件 `/opt/homebrew/etc/kiri-link.conf` 与新的服务名。复制旧配置时
-删掉 `vm-link`、`token`、`expose` 行（这些功能已移除）。上游遗留的 `hosts`、
-`proxy`、`pong` 行也已不再识别；未知行只会告警，不会阻止启动。
-`route ... expose` 是路由标记，不是旧功能，保留。IDE 里的 MCP 命令改成
-`/opt/homebrew/bin/kiri-link mcp -port 2521`。
-
 ## 架构
 
 ```mermaid
@@ -109,6 +71,36 @@ flowchart LR
 用 `容器名.docker` 解析到容器地址（`dns`），并让两个容器网段经 `gw` 互通；
 `kiri-link.conf` 是唯一策略来源，dashboard 与 MCP 只是读写这套状态的操作面。
 细节见 `ARCHITECTURE.md` 与 `API_CONTRACT.md`。
+
+## 快速开始（Kiri）
+
+**硬性前置条件：Kiri 必须是 0.3.4 及以上才能使用 Kiri Link。**
+0.3.4 起提供 `host.docker.internal` 的 UDP 代发；连接器两端靠 UDP 隧道通信，低于
+0.3.4 的 Kiri 构建无法把隧道数据转发到 Mac 回环，隧道就起不来。另需
+`docker context kiri` 本机 socket 可用，依赖细节见 `KIRI_COMPATIBILITY.md`。
+
+```bash
+# 1) 部署 VM 端连接器（健康检查失败自动回滚）
+bash deploy/deploy-kiri.sh                 # 从源码本地构建
+# 或直接用已发布的镜像，无需本地构建：
+bash deploy/deploy-kiri.sh --image=ghcr.io/junjiewwang/kiri-link-vm:v0.1.0
+
+# 2) 安装宿主机端（自有 tap）
+brew tap junjiewwang/tap
+brew trust junjiewwang/tap          # Homebrew 默认要求信任非官方 tap
+brew install kiri-link
+sudo brew services start kiri-link # root 服务，需要 TUN 权限
+
+# 3) 配置放行网段 / 互通规则（示例）
+#    /opt/homebrew/etc/kiri-link.conf
+#      route 172.17.0.0/16
+#      route 172.18.0.0/16
+#      iptables 172.17.0.0/16+172.18.0.0/16
+#      container-dns docker
+```
+
+打开 `http://127.0.0.1:2521/` 看 dashboard。Agent 接入用 `kiri-link mcp -port 2521`
+（stdio，无鉴权，只连回环；配置示例见 `API_CONTRACT.md`）。
 
 ## 与 Kiri 的关系
 
