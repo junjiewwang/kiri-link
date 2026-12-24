@@ -256,6 +256,9 @@ func (c *Connector) run() {
 				continue
 			}
 
+			// 抓包开关关闭时 captureNote 只做一次原子读
+			captureNote(buf[:n], n, "TUN->UDP")
+
 			// 记录详细的数据包信息（日志守卫：仅 DEBUG 级别才解析）
 			if logger.IsEnabledFor(logging.DEBUG) {
 				logPacketDetails(buf, n, "TUN->UDP")
@@ -308,6 +311,8 @@ func (c *Connector) run() {
 			}
 			continue
 		}
+
+		captureNote(data[:n], n, "UDP->TUN")
 
 		// 记录详细的数据包信息（日志守卫：仅 DEBUG 级别才解析）
 		if n > 1 && logger.IsEnabledFor(logging.DEBUG) {
@@ -397,54 +402,31 @@ func logNetworkDiagnostics(iface *water.Interface) {
 
 // 解析并记录数据包详细信息
 // 注意：调用方已通过 logger.IsEnabledFor(logging.DEBUG) 前置检查，此处不再重复检查
+// logPacketDetails reuses the capture parser so header parsing has one owner.
 func logPacketDetails(data []byte, n int, direction string) {
-	if n < 20 {
-		logger.Debugf("[PACKET %s] Packet too small: %d bytes", direction, n)
+	meta, err := parsePacketMeta(data, n, direction)
+	if err != nil {
+		logger.Debugf("[PACKET %s] %v", direction, err)
 		return
 	}
-
-	version := (data[0] >> 4) & 0x0F
-	_ = (data[0] & 0x0F) * 4 // headerLen - unused but kept for documentation
-	_ = data[1]              // tos - unused but kept for documentation
-	totalLen := (uint16(data[2]) << 8) | uint16(data[3])
+	ihl := int(data[0]&0x0f) * 4
+	flags := data[6] >> 5
 	id := (uint16(data[4]) << 8) | uint16(data[5])
-	flags := (data[6] >> 5) & 0x07
-	fragOffset := ((uint16(data[6]) & 0x1F) << 8) | uint16(data[7])
-	ttl := data[8]
-	protocol := data[9]
-	_ = (uint16(data[10]) << 8) | uint16(data[11]) // checksum - unused but kept for documentation
-	srcIP := fmt.Sprintf("%d.%d.%d.%d", data[12], data[13], data[14], data[15])
-	dstIP := fmt.Sprintf("%d.%d.%d.%d", data[16], data[17], data[18], data[19])
 
-	var protocolName string
-	switch protocol {
-	case 1:
-		protocolName = "ICMP"
-	case 6:
-		protocolName = "TCP"
-	case 17:
-		protocolName = "UDP"
-	default:
-		protocolName = fmt.Sprintf("Protocol-%d", protocol)
-	}
-
-	logger.Debugf("[PACKET %s] IP v%d, Len:%d, ID:%d, TTL:%d, Proto:%s, %s->%s",
-		direction, version, totalLen, id, ttl, protocolName, srcIP, dstIP)
-
+	logger.Debugf("[PACKET %s] IP v4, Len:%d, ID:%d, TTL:%d, Proto:%s, %s->%s",
+		direction, meta.Length, id, meta.TTL, meta.Protocol, meta.Src, meta.Dst)
 	if flags&0x02 != 0 {
 		logger.Debugf("[PACKET %s] Don't Fragment flag set", direction)
 	}
-	if fragOffset != 0 {
-		logger.Debugf("[PACKET %s] Fragment offset: %d", direction, fragOffset)
+	if meta.Fragment != 0 {
+		logger.Debugf("[PACKET %s] Fragment offset: %d", direction, meta.Fragment)
 	}
 
-	// 协议特定信息
-	if protocol == 1 && n >= 24 { // ICMP
-		icmpType := data[20]
-		icmpCode := data[21]
-		icmpChecksum := (uint16(data[22]) << 8) | uint16(data[23])
+	if data[9] == 1 && n >= ihl+4 {
+		icmpType := data[ihl]
+		icmpCode := data[ihl+1]
+		icmpChecksum := (uint16(data[ihl+2]) << 8) | uint16(data[ihl+3])
 		logger.Debugf("[PACKET %s] ICMP Type:%d, Code:%d, Checksum:0x%04x", direction, icmpType, icmpCode, icmpChecksum)
-
 		switch icmpType {
 		case 8:
 			logger.Debugf("[PACKET %s] ICMP Echo Request (ping)", direction)

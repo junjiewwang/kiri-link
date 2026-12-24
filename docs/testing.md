@@ -346,6 +346,20 @@ IPAM 多 CIDR/Options/Labels 解析、TTL 缓存、失败保留上次好列表�
   `另在 172.21.0.0/16` 且 title 相同，注入 5 个网段时标注
   `另在 4 个网段` 且 title 为 4 个完整 CIDR；两次都只有 1 个组、1 行。
 
+## 抓包底座的检查（2026-12-24）
+
+`desktop/capture_test.go` 覆盖：`parsePacketMeta` 对 TCP/UDP/ICMP 的协议、
+源目的 IP、端口、TTL、长度、分片偏移（非首片不带端口），短包/非 IPv4/
+非法 IHL 的拒绝；`captureNote` 关闭时不记录；环形缓冲的 `since`/`limit`
+增量读取、2000 条上限与最旧事件淘汰；pcap 头（magic、version、snaplen、
+LINKTYPE_RAW）与记录（截断 `incl_len`、真实 `orig_len`、以 IP 头开头）。
+由 `make check-host`（`go test -race -count=1 ./...`）覆盖，未新增 Makefile
+target 与运行时依赖。
+
+开关行为：`capture on` 写在 `/opt/homebrew/etc/kiri-link.conf`，配置每次
+全量重读，删掉该行即关闭；`/api/config` 的 `basic.capture` 反映状态。
+宿主 root 服务需重启才加载新二进制。
+
 ## 遗留测试问题
 
 - Linux 网关 wire 套件是继承来的环境敏感用例，根因未定位（见 `fix-registry.md`）。

@@ -43,6 +43,7 @@ func loadConfig(iface *water.Interface, init bool) *water.Interface {
 	defer fi.Close()
 	// Each read says all the config: a line taken out turns what it set off.
 	containerDNS, containerDNSPort = "", defaultContainerDNSPort
+	captureOn.Store(false)
 	re := regexp.MustCompile(`^\s*(\w+\S+)(?:\s+(.*))?$`)
 	news := make(map[string]bool)
 	iptables1 := make(map[string]bool)
@@ -64,6 +65,8 @@ func loadConfig(iface *water.Interface, init bool) *water.Interface {
 						leveledBackend.SetLevel(level, "vpn")
 					}
 				}
+			case "capture":
+				captureOn.Store(val == "on" || val == "true" || val == "1")
 			case "route":
 				vals := strings.Split(val, " ")
 				if len(vals) > 1 {
@@ -239,6 +242,7 @@ type BasicConfig struct {
 	Host       string `json:"host"`
 	LogLevel   string `json:"loglevel"`
 	VmHTTPPort int    `json:"vm_http_port"`
+	Capture    bool   `json:"capture"`
 }
 
 type RouteConfig struct {
@@ -277,6 +281,7 @@ func parseConfigToJSON() (*ConfigJSON, error) {
 			Host:       host,
 			LogLevel:   logLevel,
 			VmHTTPPort: vmHTTPPort,
+			Capture:    captureOn.Load(),
 		},
 		ContainerDNS:     containerDNS,
 		ContainerDNSPort: containerDNSPort,
@@ -355,6 +360,8 @@ func parseConfigToJSON() (*ConfigJSON, error) {
 			}
 		case "host":
 			cfg.Basic.Host = val
+		case "capture":
+			cfg.Basic.Capture = val == "on" || val == "true" || val == "1"
 		}
 	}
 

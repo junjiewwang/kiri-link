@@ -3,6 +3,13 @@
 All notable changes are documented here. Format follows conventional commits;
 see `CONTRIBUTING.md` for the release flow.
 
+## Unreleased
+
+- Added opt-in, header-only packet capture on the host TUN: `capture on`
+  enables a bounded in-memory ring of IPv4/TCP/UDP/ICMP events with ports,
+  `/api/capture` reads them and `/api/capture/export` writes a classic pcap
+  with truncated records. Disabled by default; no payload is retained.
+
 ## 0.2.0
 
 - Containers now appear in exactly one subnet group: the network of the

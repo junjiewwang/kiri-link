@@ -36,6 +36,13 @@
   VM 容器内按自然 15 秒边界（`:00/:15/:30/:45`）采样并保留近 1 小时
   （`/api/dataplane/history`），所以曲线点时钟是整刻度；刷新页面、
   关闭页面、多浏览器都看同一份；`deploy-kiri.sh` 替换容器会清空这份文件。
+- **抓包（默认关闭）**：`capture on` 后，宿主 TUN 的读写循环把每个 IPv4 包
+  头解析为事件（方向、协议、五元组、长度、TTL、分片偏移），存入 2000 条的
+  内存环形缓冲；只保留最多 96 字节的头部副本，不含应用载荷。
+  `/api/capture` 支持 `since`/`limit` 增量读取，`/api/capture/export`
+  导出经典 pcap（LINKTYPE_RAW，`incl_len` 截断、`orig_len` 为真实长度）。
+  开关由本地配置行决定，不提供写 API；关闭时采集点只有一次原子读。
+  IPv4 头解析抽成 `parsePacketMeta` 由 DEBUG 日志与抓包共用。
 - **MCP**：`kiri-link mcp -port 2521` 暴露 11 个 stdio 工具，供 IDE/Agent
   查询与写入；写入路径与 dashboard 共用同一套校验。
 - **部署**：`deploy/deploy-kiri.sh` 一条命令构建并替换 VM 容器，健康检查失败自动回滚；

@@ -16,6 +16,7 @@ boundary. MCP uses the same host API.
 | `iptables <A>+<B>` / `iptables <A>-<B>` | connect / disconnect a pair of subnets |
 | `container-dns docker` | suffix for `<name>.docker` |
 | `container-dns-port 53534` | resolver port |
+| `capture on` | enable header-only packet capture on the host TUN; off when the line is absent (config is re-read as a whole, so removing it turns capture off) |
 
 Unknown lines are logged as a warning and ignored, so an old config does not
 prevent startup.
@@ -51,6 +52,8 @@ last_reconcile, last_error, unresolved}`.
 | GET | `/api/containers`, `/api/container-dns/status` | names and resolver |
 | PUT | `/api/config/container-dns` | set/clear the suffix |
 | PUT | `/api/config/basic` | hot-reload `loglevel` |
+| GET | `/api/capture` | capture state and header-only packet events: `{enabled, latest, capacity, snaplen, packets[]}`; `since=<seq>` and `limit=<n>` are optional |
+| GET | `/api/capture/export` | classic pcap of the in-memory ring (LINKTYPE_RAW, `incl_len` truncated to `snaplen=96`, `orig_len` is the real length); no payload is stored |
 | GET | `/api/vm/*` | reverse proxy to the VM API |
 
 ## VM API

@@ -126,6 +126,8 @@ func startDashboard() {
 		mux.HandleFunc("/api/containers", handleAPIContainers)
 		mux.HandleFunc("/api/container-dns/status", handleAPIContainerDNSStatus)
 		mux.HandleFunc("/api/subnets", handleAPISubnets)
+		mux.HandleFunc("/api/capture", handleAPICapture)
+		mux.HandleFunc("/api/capture/export", handleAPICaptureExport)
 
 		// 前端静态资源（编译期内嵌）
 		mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.FS(dashboardAssets()))))
