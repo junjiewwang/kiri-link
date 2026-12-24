@@ -466,3 +466,18 @@ pcap。`desktop/capture_test.go` 的 `TestConfigCaptureSwitch` 走真实的
 真实环境验证见 `docs/packet-capture.md`：功能开关与开始/停止分离、快捷字段
 拼表达式、两端 `not port 2522` / `port 2522` 的过滤效果、pcap 只含匹配包、
 运行中改范围被拒、功能停用级联停止。
+
+## snaplen、-c、计数口径与 latest 语义（本次）
+
+`docker/capture/capture_test.go` 的 `TestSnapLenLimitAndCount` 覆盖会话
+snaplen 进入 pcap 头与记录、达到上限自动停且不清空环、`count` 与 `latest`
+的区别；`desktop/capture_test.go` 的 `TestCaptureSessionOptions` 覆盖
+snaplen/limit 的校验与生效；`docker/vm_capture_test.go` 断言 VM 的 snaplen
+跟随期望状态。`netstack.noteTraffic` 统一入口/出口/中继 echo 的按网段计数，
+删除了因此不再使用的 `srcOf`。
+
+真实环境验证（两端部署本轮代码）：`snaplen=64` + `limit=20` 自动停、
+pcap 头与记录一致、VM 经期望状态同步停止；3 个 ping 后
+`172.18.0.0/16` 的 in/out 各 +252；`count` 与 `latest` 的区别。
+交替 6 轮的 API 吞吐中位数 799（关）/803（开）req/s，波动大，
+不作为性能结论，见 `docs/packet-capture.md`。

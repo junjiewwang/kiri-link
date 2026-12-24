@@ -136,7 +136,10 @@ func TestDesiredStateAppliesCaptureFilter(t *testing.T) {
 			t.Fatalf("PUT %s: %s", state, rec.Body.String())
 		}
 	}
-	put(`{"routes":[],"iptables_pairs":[],"capture":true,"capture_filter":"tcp and dst port 8080"}`)
+	put(`{"routes":[],"iptables_pairs":[],"capture":true,"capture_filter":"tcp and dst port 8080","capture_snaplen":64}`)
+	if ring.SnapLen() != 64 {
+		t.Fatalf("the VM's snaplen should follow the session: %d", ring.SnapLen())
+	}
 	if !ring.Enabled() {
 		t.Fatal("the VM ring should be on")
 	}

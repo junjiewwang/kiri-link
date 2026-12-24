@@ -355,6 +355,8 @@ export function renderCapture() {
     `<label>目的 IP <input id="capDst" class="cap-field" placeholder="172.17.0.5"></label>` +
     `<label>目的端口 <input id="capDstPort" class="cap-field" inputmode="numeric" placeholder="8080"></label>` +
     `<label>表达式 <input id="capExpr" class="cap-expr" placeholder="留空表示全部" aria-label="抓包表达式"></label>` +
+    `<label>每包字节 <input id="capSnaplen" class="cap-field" inputmode="numeric" placeholder="1400" aria-label="snaplen"></label>` +
+    `<label>抓够几个停 <input id="capLimit" class="cap-field" inputmode="numeric" placeholder="0 = 不限" aria-label="抓包数量上限"></label>` +
     `<button class="btn primary" id="captureRun" type="button">开始抓包</button>` +
     `</div>` +
     `<div class="capture-tools">` +

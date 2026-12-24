@@ -327,9 +327,7 @@ func (n *Netstack) handle(ctx context.Context, pkt []byte, out chan<- []byte) {
 		n.stats.Denied.Add(1)
 		return
 	}
-	if prefix, ok := n.dest.PrefixOf(dst); ok {
-		n.traffic.note(prefix, false, uint64(len(pkt)))
-	}
+	n.noteTraffic(pkt, false)
 	if pkt[9] == syscall.IPPROTO_ICMP && dst != n.cfg.Local {
 		// The stack would answer a ping to any spoofed address itself: relay
 		// it instead, so a reply means the destination answered.
@@ -357,6 +355,9 @@ func (n *Netstack) relayEcho(ctx context.Context, request []byte, out chan<- []b
 		if n.capture != nil {
 			n.capture.Note(reply, len(reply), capture.DirVMToUDP)
 		}
+		// Relayed echoes bypass the stack's link, so their bytes must be
+		// counted here rather than in drain, or a ping shows IN without OUT.
+		n.noteTraffic(reply, true)
 		if out <- reply; ok {
 			n.stats.EchoRelayed.Add(1)
 		}
@@ -382,9 +383,7 @@ func (n *Netstack) drain(ctx context.Context, out chan<- []byte) {
 			n.stats.Out.Add(1)
 			n.stats.OutBytes.Add(uint64(len(b)))
 			if len(b) >= ipv4Header && b[0]>>4 == 4 {
-				if prefix, ok := n.dest.PrefixOf(srcOf(b)); ok {
-					n.traffic.note(prefix, true, uint64(len(b)))
-				}
+				n.noteTraffic(b, true)
 			}
 		}
 	}
@@ -525,4 +524,19 @@ func (n *Netstack) splice(a, b net.Conn) {
 
 func addrOf(a tcpip.Address) netip.Addr {
 	return netip.AddrFrom4(a.As4())
+}
+
+// noteTraffic books a packet's bytes to the allowed network of the address it
+// comes from (outbound) or goes to (inbound).
+func (n *Netstack) noteTraffic(pkt []byte, outbound bool) {
+	if len(pkt) < ipv4Header || pkt[0]>>4 != 4 {
+		return
+	}
+	addr := netip.AddrFrom4([4]byte(pkt[16:20]))
+	if outbound {
+		addr = netip.AddrFrom4([4]byte(pkt[12:16]))
+	}
+	if prefix, ok := n.dest.PrefixOf(addr); ok {
+		n.traffic.note(prefix, outbound, uint64(len(pkt)))
+	}
 }

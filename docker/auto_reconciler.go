@@ -33,9 +33,10 @@ type DesiredNetworkState struct {
 	Capture bool `json:"capture,omitempty"`
 	// CaptureFilter is the host's expression, compiled with the same parser.
 	// An older host sends no filter and gets every packet.
-	CaptureFilter string `json:"capture_filter,omitempty"`
-	GeneratedAt   string `json:"generated_at"`
-	Source        string `json:"source,omitempty"`
+	CaptureFilter  string `json:"capture_filter,omitempty"`
+	CaptureSnapLen int    `json:"capture_snaplen,omitempty"`
+	GeneratedAt    string `json:"generated_at"`
+	Source         string `json:"source,omitempty"`
 }
 
 type AutoReconcileStatus struct {
@@ -60,6 +61,7 @@ type PairSink = dataplane.PairSink
 type CaptureSink interface {
 	SetEnabled(bool)
 	SetFilter(*capture.Filter)
+	SetSnapLen(int)
 }
 
 type AutoReconciler struct {
@@ -153,6 +155,7 @@ func (r *AutoReconciler) reconcileDestinations(reason string) error {
 			errs = append(errs, fmt.Errorf("capture filter: %w", filterErr))
 		} else {
 			r.capture.SetFilter(filter)
+			r.capture.SetSnapLen(desired.CaptureSnapLen)
 		}
 		r.capture.SetEnabled(desired.Capture && filterErr == nil)
 	}
@@ -207,10 +210,11 @@ func (r *AutoReconciler) recordReconcileResult(unresolved []string, err error) {
 
 func normalizeDesiredState(state DesiredNetworkState) DesiredNetworkState {
 	normalized := DesiredNetworkState{
-		Capture:       state.Capture,
-		CaptureFilter: state.CaptureFilter,
-		GeneratedAt:   state.GeneratedAt,
-		Source:        state.Source,
+		Capture:        state.Capture,
+		CaptureFilter:  state.CaptureFilter,
+		CaptureSnapLen: state.CaptureSnapLen,
+		GeneratedAt:    state.GeneratedAt,
+		Source:         state.Source,
 	}
 
 	routeSet := make(map[string]bool)

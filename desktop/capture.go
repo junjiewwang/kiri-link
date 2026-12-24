@@ -27,8 +27,10 @@ const (
 
 type captureScope struct {
 	Running bool   `json:"running"`
-	Target  string `json:"target"` // host (TUN), vm (netstack), or both
-	Filter  string `json:"filter"` // a tcpdump-like expression, "" = all
+	Target  string `json:"target"`  // host (TUN), vm (netstack), or both
+	Filter  string `json:"filter"`  // a tcpdump-like expression, "" = all
+	SnapLen int    `json:"snaplen"` // bytes kept of each packet, 0 = SnapLen
+	Limit   int    `json:"limit"`   // stop after this many packets, 0 = no limit
 }
 
 var captureSession struct {
@@ -56,20 +58,26 @@ func applyCaptureSession() {
 	v := captureSessionView()
 	f, _ := capture.ParseFilter(v.Filter) // validated when the session was set
 	captureRing.SetFilter(f)
+	captureRing.SetSnapLen(v.SnapLen)
+	captureRing.SetLimit(v.Limit, func() {
+		stopCaptureSession()
+		applyCaptureSession()
+		syncDesiredStateAsync("capture-limit")
+	})
 	captureRing.SetEnabled(captureFeature.Load() && v.Running &&
 		(v.Target == captureTargetHost || v.Target == captureTargetBoth))
 }
 
 // captureDesired is what the VM's ring should get through the desired state,
 // including the same expression the host ring uses.
-func captureDesired() (bool, string) {
+func captureDesired() (bool, string, int) {
 	v := captureSessionView()
 	on := captureFeature.Load() && v.Running &&
 		(v.Target == captureTargetVM || v.Target == captureTargetBoth)
 	if !on {
-		return false, ""
+		return false, "", 0
 	}
-	return true, v.Filter
+	return true, v.Filter, v.SnapLen
 }
 
 func validCaptureTarget(t string) bool {

@@ -29,6 +29,8 @@ func captureStateView() map[string]any {
 		"running":  s.Running,             // this session's start/stop
 		"target":   s.Target,
 		"filter":   s.Filter,
+		"snaplen":  s.SnapLen,
+		"limit":    s.Limit,
 		"enabled":  captureRing.Enabled(), // the host ring's actual state
 		"examples": []string{"tcp and not port 2522", "src host 172.17.0.5", "net 172.17.0.0/16 and dst port 8080"},
 	}
@@ -46,6 +48,8 @@ func handleAPICaptureState(w http.ResponseWriter, r *http.Request) {
 			Running *bool  `json:"running"`
 			Target  string `json:"target"`
 			Filter  string `json:"filter"`
+			SnapLen int    `json:"snaplen"`
+			Limit   int    `json:"limit"`
 		}
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10))
 		if err := dec.Decode(&req); err != nil && !errors.Is(err, io.EOF) {
@@ -80,13 +84,24 @@ func handleAPICaptureState(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, map[string]any{"ok": false, "message": "抓包表达式无效: " + err.Error()})
 			return
 		}
+		if req.SnapLen != 0 && (req.SnapLen < 20 || req.SnapLen > 1500) {
+			writeJSON(w, map[string]any{"ok": false, "message": "snaplen 只能是 0（默认 1400）或 20..1500"})
+			return
+		}
+		if req.Limit < 0 || req.Limit > 2000 {
+			writeJSON(w, map[string]any{"ok": false, "message": "limit 只能是 0（不限）或 1..2000"})
+			return
+		}
 		captureSession.Lock()
-		if captureSession.Running && (captureSession.Target != target || captureSession.Filter != filter) {
+		if captureSession.Running && (captureSession.Target != target || captureSession.Filter != filter ||
+			captureSession.SnapLen != req.SnapLen || captureSession.Limit != req.Limit) {
 			captureSession.Unlock()
 			writeJSON(w, map[string]any{"ok": false, "message": "请先停止抓包再修改范围"})
 			return
 		}
-		captureSession.captureScope = captureScope{Running: true, Target: target, Filter: filter}
+		captureSession.captureScope = captureScope{
+			Running: true, Target: target, Filter: filter, SnapLen: req.SnapLen, Limit: req.Limit,
+		}
 		captureSession.Unlock()
 		applyCaptureSession()
 		syncDesiredStateAsync("capture-run")

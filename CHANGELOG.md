@@ -5,6 +5,12 @@ see `CONTRIBUTING.md` for the release flow.
 
 ## Unreleased
 
+- Capture sessions gained `snaplen` (20..1500, default 1400, written into
+  the pcap header) and a tcpdump-like `-c` limit (auto-stop after N packets,
+  with the VM stopped through the desired state). `/api/capture` now reports
+  `count` so the cumulative `latest` cursor is not mistaken for a packet
+  count. Relayed echo replies are now counted in the per-network `out_bytes`.
+
 - Split capture into a config feature flag and a session-scoped start/stop:
   the dashboard hides the capture tab until `capture on` is present, the
   config page enables/disables the feature (disabling stops a running

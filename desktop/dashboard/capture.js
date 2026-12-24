@@ -141,9 +141,16 @@ function expressionFromQuick(el) {
 }
 
 function scopeOf(el) {
+  const num = id => {
+    const raw = (el.querySelector(id)?.value || '').trim();
+    const n = Number(raw);
+    return raw === '' || !Number.isInteger(n) ? 0 : n;
+  };
   return {
     target: el.querySelector('#capTarget')?.value || 'both',
     filter: (el.querySelector('#capExpr')?.value || '').trim(),
+    snaplen: num('#capSnaplen'),
+    limit: num('#capLimit'),
   };
 }
 
@@ -151,13 +158,13 @@ function scopeOf(el) {
 // line. The view waits for a poll to show it rather than assume it.
 async function runSwitch(el) {
   if (wanted !== null) return;
-  const { target, filter: expr } = scopeOf(el);
+  const { target, filter: expr, snaplen, limit } = scopeOf(el);
   const next = !session.running;
   wanted = next;
   error = '';
   draw();
   try {
-    const answer = await api.captureState({ running: next, target, filter: expr });
+    const answer = await api.captureState({ running: next, target, filter: expr, snaplen, limit });
     if (answer.ok === false) {
       error = answer.message || '开关写入失败';
       wanted = null;
@@ -202,7 +209,8 @@ export function mountCapture(el) {
   unmountCapture();
   const target = el.querySelector('#capTarget');
   const expr = el.querySelector('#capExpr');
-  [target, ...QUICK.map(([id]) => el.querySelector('#' + id)), expr].forEach(node => {
+  [target, ...QUICK.map(([id]) => el.querySelector('#' + id)), expr,
+    el.querySelector('#capSnaplen'), el.querySelector('#capLimit')].forEach(node => {
     if (node) node.setAttribute('data-cap-scope', '');
   });
   QUICK.forEach(([id]) => {
@@ -247,6 +255,10 @@ export function mountCapture(el) {
     session = state;
     if (target) target.value = state.target || 'both';
     if (expr) expr.value = state.filter || '';
+    const snap = el.querySelector('#capSnaplen');
+    const limit = el.querySelector('#capLimit');
+    if (snap) snap.value = state.snaplen || '';
+    if (limit) limit.value = state.limit || '';
     if (state.target === 'vm') source = 'vm';
     if (select) select.value = source;
     if (link) link.href = exportPath();

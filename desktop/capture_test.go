@@ -190,7 +190,7 @@ func TestConfigCaptureSwitch(t *testing.T) {
 	if got["running"] != true || got["target"] != "host" || got["filter"] != "tcp and dst port 8080" || !captureRing.Enabled() {
 		t.Fatalf("start with scope: %+v", got)
 	}
-	if vm, expr := captureDesired(); vm || expr != "" {
+	if vm, expr, _ := captureDesired(); vm || expr != "" {
 		t.Fatal("a host-only target must not ask the VM to capture")
 	}
 	pkt := ipv4Packet(6, 4)
@@ -212,7 +212,7 @@ func TestConfigCaptureSwitch(t *testing.T) {
 	if captureFeature.Load() || captureRing.Enabled() || captureSessionView().Running {
 		t.Fatal("disabling the feature should stop the capture")
 	}
-	if vm, expr := captureDesired(); vm || expr != "" {
+	if vm, expr, _ := captureDesired(); vm || expr != "" {
 		t.Fatal("the VM must be stopped too")
 	}
 	if got := state(http.MethodPut, map[string]any{"running": true}); got["message"] != "抓包功能未启用：请先在配置页启用" {
@@ -240,7 +240,7 @@ func TestConfigCaptureSwitch(t *testing.T) {
 	if got := state(http.MethodPut, map[string]any{"running": true, "target": "both"}); got["target"] != "both" {
 		t.Fatalf("both targets: %+v", got)
 	}
-	if vm, expr := captureDesired(); !vm || expr != "" {
+	if vm, expr, _ := captureDesired(); !vm || expr != "" {
 		t.Fatal("both targets should ask the VM to capture too")
 	}
 }
@@ -288,3 +288,55 @@ func TestOwnAPIMarkedOnHostAndHiddenFromMCPByDefault(t *testing.T) {
 type roundTrip func(*http.Request) (*http.Response, error)
 
 func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// snaplen and -c belong to the session, are validated at the switch, and are
+// applied to the host ring before it starts.
+func TestCaptureSessionOptions(t *testing.T) {
+	captureRing.Reset()
+	t.Cleanup(captureRing.Reset)
+	old := captureFeature.Load()
+	captureFeature.Store(true)
+	t.Cleanup(func() {
+		captureFeature.Store(old)
+		captureSession.Lock()
+		captureSession.captureScope = captureScope{}
+		captureSession.Unlock()
+	})
+	put := func(body map[string]any) map[string]any {
+		t.Helper()
+		b, _ := json.Marshal(body)
+		rec := httptest.NewRecorder()
+		handleAPICaptureState(rec, httptest.NewRequest(http.MethodPut, "/api/capture/state", bytes.NewReader(b)))
+		var out map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	if got := put(map[string]any{"running": true, "snaplen": 10}); got["message"] != "snaplen 只能是 0（默认 1400）或 20..1500" {
+		t.Fatalf("snaplen=%v should be refused: %+v", 10, got)
+	}
+	if got := put(map[string]any{"running": true, "limit": -1}); got["message"] != "limit 只能是 0（不限）或 1..2000" {
+		t.Fatalf("limit=-1 should be refused: %+v", got)
+	}
+	got := put(map[string]any{"running": true, "target": "host", "snaplen": 64, "limit": 3})
+	if got["snaplen"] != float64(64) || got["limit"] != float64(3) || !captureRing.Enabled() {
+		t.Fatalf("start with options: %+v", got)
+	}
+	rec := httptest.NewRecorder()
+	handleAPICapture(rec, httptest.NewRequest(http.MethodGet, "/api/capture", nil))
+	var ring struct {
+		Snaplen int `json:"snaplen"`
+		Count   int `json:"count"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &ring); err != nil || ring.Snaplen != 64 || ring.Count != 0 {
+		t.Fatalf("ring state: %+v err=%v", ring, err)
+	}
+	for i := 0; i < 5; i++ {
+		captureRing.Note(ipv4Packet(6, 100), 120, capture.DirHostToUDP)
+	}
+	// The limit's callback runs in a goroutine; the ring itself stops at once.
+	if captureRing.Enabled() || captureRing.Count() != 3 || len(captureRing.PCAP()) != 24+3*(16+64) {
+		t.Fatalf("limit should stop after 3 truncated packets: enabled=%t count=%d", captureRing.Enabled(), captureRing.Count())
+	}
+}

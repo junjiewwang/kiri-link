@@ -47,8 +47,3 @@ func (t *Traffic) View(prefixes []netip.Prefix) []TrafficView {
 	}
 	return out
 }
-
-// srcOf is the source address of an IPv4 packet the stack is about to send.
-func srcOf(pkt []byte) netip.Addr {
-	return netip.AddrFrom4([4]byte(pkt[12:16]))
-}

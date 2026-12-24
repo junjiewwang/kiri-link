@@ -87,8 +87,12 @@ type Ring struct {
 	on     atomic.Bool
 	own    atomic.Pointer[OwnAPI]
 	filter atomic.Pointer[Filter]
+	snap   atomic.Int64 // most bytes of a packet to keep; 0 = SnapLen
 	mu     sync.Mutex
 	buf    []record
+	limit  int    // stop after this many packets in the session; 0 = no limit
+	done   func() // told when the limit was reached
+	seen   int    // packets kept in this session
 
 	head  int
 	count int
@@ -102,6 +106,40 @@ func (r *Ring) SetOwn(api OwnAPI) { r.own.Store(&api) }
 // SetFilter installs the compiled expression a packet must pass to be kept.
 // Nil matches everything. Both ends set it from the same expression.
 func (r *Ring) SetFilter(f *Filter) { r.filter.Store(f) }
+
+// SetSnapLen bounds the bytes kept of each packet. It also goes into the pcap
+// header, so a file never mixes two lengths: set it before enabling a fresh
+// session, whose ring starts empty.
+func (r *Ring) SetSnapLen(n int) {
+	if n <= 0 {
+		r.snap.Store(0)
+		return
+	}
+	r.snap.Store(int64(n))
+}
+
+func (r *Ring) SnapLen() int {
+	if n := r.snap.Load(); n > 0 {
+		return int(n)
+	}
+	return SnapLen
+}
+
+// SetLimit stops the ring after n packets in this session. done runs once,
+// outside the ring's lock, so the owner can stop the other end as well.
+func (r *Ring) SetLimit(n int, done func()) {
+	r.mu.Lock()
+	r.limit, r.done = n, done
+	r.mu.Unlock()
+}
+
+// Count is how many packets the ring holds now. Latest is a session cursor
+// that keeps going when the ring is emptied, so it is not a count.
+func (r *Ring) Count() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.count
+}
 
 func protocolName(protocol byte) string {
 	switch protocol {
@@ -162,7 +200,7 @@ func (r *Ring) SetEnabled(on bool) {
 		return // already on: the same capture goes on
 	}
 	r.mu.Lock()
-	r.head, r.count = 0, 0
+	r.head, r.count, r.seen = 0, 0, 0
 	for i := range r.buf {
 		r.buf[i] = record{} // let the packets of the earlier capture go
 	}
@@ -184,16 +222,15 @@ func (r *Ring) Note(data []byte, n int, direction string) {
 	if own := r.own.Load(); own != nil && own.matches(meta) {
 		meta.API = true
 	}
-	keep := n
-	if keep > SnapLen {
-		keep = SnapLen
+	keep := r.SnapLen()
+	if keep > n {
+		keep = n
 	}
 	cp := make([]byte, keep)
 	copy(cp, data[:keep])
 	now := time.Now()
 
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.buf == nil {
 		r.buf = make([]record, Capacity)
 	}
@@ -210,6 +247,16 @@ func (r *Ring) Note(data []byte, n int, direction string) {
 	r.head = (r.head + 1) % Capacity
 	if r.count < Capacity {
 		r.count++
+	}
+	r.seen++
+	var done func()
+	if r.limit > 0 && r.seen >= r.limit {
+		r.on.Store(false)
+		done, r.done = r.done, nil
+	}
+	r.mu.Unlock()
+	if done != nil {
+		go done()
 	}
 }
 
@@ -266,7 +313,7 @@ func (r *Ring) PCAP() []byte {
 	half(4)          // version minor (2 bytes)
 	word(0)          // thiszone
 	word(0)          // sigfigs
-	word(SnapLen)
+	word(uint32(r.SnapLen()))
 	word(LinkRawIP)
 	for _, p := range packets {
 		word(p.sec)
@@ -284,9 +331,11 @@ func (r *Ring) Reset() {
 	r.SetEnabled(false)
 	r.own.Store(nil)
 	r.filter.Store(nil)
+	r.snap.Store(0)
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.buf, r.head, r.count, r.seq = nil, 0, 0, 0
+	r.buf, r.head, r.count, r.seq, r.seen = nil, 0, 0, 0, 0
+	r.limit, r.done = 0, nil
 }
 
 // Handle serves GET /api/capture: the state and the packets' header events.
@@ -305,7 +354,8 @@ func (r *Ring) Handle(w http.ResponseWriter, req *http.Request) {
 		"enabled":  r.Enabled(),
 		"latest":   latest,
 		"capacity": Capacity,
-		"snaplen":  SnapLen,
+		"snaplen":  r.SnapLen(),
+		"count":    r.Count(),
 		"packets":  packets,
 	})
 }

@@ -315,3 +315,45 @@ func TestOwnAPIIsMarkedNotDropped(t *testing.T) {
 		t.Fatal("without an API named, nothing should be marked")
 	}
 }
+
+// A session's snaplen, count and limit are all visible in the API shapes and
+// the pcap header; the limit stops the ring without emptying it.
+func TestSnapLenLimitAndCount(t *testing.T) {
+	var r Ring
+	r.SetSnapLen(64)
+	r.SetLimit(2, func() { /* the owner stops the other end */ })
+	r.SetEnabled(true)
+	pkt := ipv4Packet(6, 0, 200) // 220 bytes, longer than the session snaplen
+	for i := 0; i < 5; i++ {
+		r.Note(pkt, len(pkt), DirHostToUDP)
+	}
+	// Note launches the owner's callback; give it a moment to be irrelevant.
+	if r.Enabled() {
+		t.Fatal("the limit should have stopped the ring")
+	}
+	events, latest := r.Snapshot(0, 0)
+	if len(events) != 2 || latest != 2 || r.Count() != 2 {
+		t.Fatalf("want 2 kept packets: events=%+v latest=%d count=%d", events, latest, r.Count())
+	}
+	pcap := r.PCAP()
+	word := func(i int) uint32 { return binary.LittleEndian.Uint32(pcap[i*4 : i*4+4]) }
+	if word(4) != 64 || len(pcap) != 24+2*(16+64) {
+		t.Fatalf("snaplen should be in the header and the records: header=%d size=%d", word(4), len(pcap))
+	}
+	if incl, orig := binary.LittleEndian.Uint32(pcap[24+8:24+12]), binary.LittleEndian.Uint32(pcap[24+12:24+16]); incl != 64 || orig != uint32(len(pkt)) {
+		t.Fatalf("bad record incl/orig: %d/%d", incl, orig)
+	}
+	rec := httptest.NewRecorder()
+	r.Handle(rec, httptest.NewRequest(http.MethodGet, "/api/capture", nil))
+	var body struct {
+		Snaplen int `json:"snaplen"`
+		Count   int `json:"count"`
+		Latest  int `json:"latest"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Snaplen != 64 || body.Count != 2 || body.Latest != 2 {
+		t.Fatalf("unexpected state: %+v", body)
+	}
+}
