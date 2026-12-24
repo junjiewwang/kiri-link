@@ -82,7 +82,7 @@ fi
 
 log_step "等待 release workflow 完成"
 RID=$(gh api "repos/${MAIN_REPO}/actions/workflows/release.yml/runs?per_page=1" \
-    --jq '.workflow_runs[0].databaseId')
+    --jq '.workflow_runs[0].id')
 RID_CONCLUSION=$(gh api "repos/${MAIN_REPO}/actions/runs/${RID}" --jq '.conclusion // "pending"')
 if [ "$RID_CONCLUSION" = pending ] || [ "$RID_CONCLUSION" = "null" ]; then
     run_cmd gh run watch "$RID" --repo "$MAIN_REPO" --exit-status --interval 10
