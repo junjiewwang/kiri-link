@@ -9,7 +9,7 @@
 #
 # 用法:
 #   bash deploy/bump-formula.sh [TAG] [--dry-run]
-#   TAG 默认是当前仓库最新的 tag（如 v0.1.0）
+#   TAG 默认是当前仓库最新的 tag（如 v0.2.0）
 # ============================================================
 
 set -euo pipefail
@@ -24,7 +24,7 @@ for arg in "$@"; do
     case "$arg" in
         --dry-run) DRY_RUN=true ;;
         -h|--help)
-            awk 'NR > 1 { if (NR > 4 && /^# ={10,}$/) exit; print }' "$0"
+            awk 'NR > 1 { if (NR > 5 && /^# ={10,}$/) exit; print }' "$0"
             exit 0 ;;
         -*) log_error "未知选项: $arg"; exit 1 ;;
         *) TAG="$arg" ;;

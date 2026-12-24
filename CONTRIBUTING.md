@@ -47,6 +47,14 @@ with `--cap-add NET_RAW`.
 
 ## Releases
 
+Run `bash deploy/release.sh vX.Y.Z [--dry-run]` to perform the steps below in
+order: tag, wait for the release assets, trigger the tap's `update-formula.yml`,
+wait for that run, then update the local brew install. It is re-runnable and
+needs no credentials; `--dry-run` prints the plan only.
+`sudo brew services restart kiri-link` still has to be done by hand.
+
+The individual steps are:
+
 1. Update `CHANGELOG.md` (drop `unreleased`, add the release notes) and make
    sure `main` CI is green.
 2. From `main` in this repo: `git tag -a vX.Y.Z -m "vX.Y.Z"` and
