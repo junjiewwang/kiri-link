@@ -7,6 +7,7 @@
 # → 等 tap workflow → 快进 brew 的 tap clone → 本机 upgrade/test。
 # 不创建任何凭据；`sudo brew services restart` 仍需手工执行。
 # 可重入：远端已有该 tag 时跳过打 tag，继续后续步骤。
+# tap run 因排队容量被 cancelled 时最多自动重跑 3 次；真实 failure 不重试。
 #
 # 用法:
 #   bash deploy/release.sh vX.Y.Z [--dry-run]
@@ -50,7 +51,7 @@ if [ "$DRY_RUN" = true ]; then
         "gh run watch <最新 release run> --exit-status --interval 10" \
         "断言 release 含 checksums.txt 与两个 darwin 归档" \
         "bash deploy/bump-formula.sh ${TAG}（触发 ${TAP_REPO} 的 update-formula.yml）" \
-        "定位并 gh run watch <tap 新 run> --exit-status --interval 10" \
+        "定位并 gh run watch <tap 新 run>；cancelled 时自动重跑（最多 3 次）" \
         "快进 brew 的 tap clone 到 origin/main" \
         "brew upgrade junjiewwang/tap/kiri-link && brew test junjiewwang/tap/kiri-link"; do
         log_info "  - ${step}"
@@ -105,24 +106,54 @@ done
 log_info "checksums.txt 与两个 darwin 归档齐全"
 
 log_step "触发 tap 的公式更新"
-BEFORE=$(gh run list --repo "$TAP_REPO" --workflow update-formula.yml --limit 1 \
-    --json databaseId --jq '.[0].databaseId')
-run_cmd bash "${SCRIPT_DIR}/bump-formula.sh" "$TAG"
-
-# gh workflow run 不返回 run id，GitHub API 创建 run 有延迟；有限轮询（约 40s）。
-TID=""
-for _ in $(seq 1 20); do
-    TID=$(gh run list --repo "$TAP_REPO" --workflow update-formula.yml --limit 1 \
+# 每次尝试都重新触发一个 run；gh workflow run 不返回 run id，创建有延迟，
+# 所以有限轮询（约 40s）定位新 run，结果写入 TAP_RUN_ID。
+TAP_RUN_ID=""
+trigger_tap_run() {
+    local before tid
+    before=$(gh run list --repo "$TAP_REPO" --workflow update-formula.yml --limit 1 \
         --json databaseId --jq '.[0].databaseId')
-    [ "$TID" != "$BEFORE" ] && break
-    sleep 2
+    run_cmd bash "${SCRIPT_DIR}/bump-formula.sh" "$TAG"
+    tid=""
+    for _ in $(seq 1 20); do
+        tid=$(gh run list --repo "$TAP_REPO" --workflow update-formula.yml --limit 1 \
+            --json databaseId --jq '.[0].databaseId')
+        [ "$tid" != "$before" ] && break
+        sleep 2
+    done
+    if [ "$tid" = "$before" ]; then
+        log_error "没有观察到新的 update-formula run，请到 tap 的 Actions 页确认"
+        return 2
+    fi
+    TAP_RUN_ID="$tid"
+}
+
+MAX_TAP_ATTEMPTS=3
+ATTEMPT=1
+ATTEMPTED=()
+while [ "$ATTEMPT" -le "$MAX_TAP_ATTEMPTS" ]; do
+    trigger_tap_run || exit 1
+    TID="$TAP_RUN_ID"
+    ATTEMPTED+=("$TID")
+    log_step "等待 tap run ${TID}（第 ${ATTEMPT}/${MAX_TAP_ATTEMPTS} 次）"
+    if run_cmd gh run watch "$TID" --repo "$TAP_REPO" --exit-status --interval 10; then
+        log_info "tap run ${TID} 成功"
+        break
+    fi
+    CONCLUSION=$(gh api "repos/${TAP_REPO}/actions/runs/${TID}" \
+        --jq '.conclusion // "unknown"')
+    if [ "$CONCLUSION" != cancelled ]; then
+        log_error "tap run ${TID} 失败（conclusion=${CONCLUSION}），不重试；尝试过的 run: ${ATTEMPTED[*]}"
+        exit 1
+    fi
+    # 只有排队容量导致的 cancelled 才重试；真实失败必须暴露。
+    log_warn "tap run ${TID} 被取消（conclusion=cancelled），尝试重跑"
+    ATTEMPT=$((ATTEMPT + 1))
+    if [ "$ATTEMPT" -gt "$MAX_TAP_ATTEMPTS" ]; then
+        log_error "已尝试 ${MAX_TAP_ATTEMPTS} 次仍被取消；尝试过的 run: ${ATTEMPTED[*]}"
+        exit 1
+    fi
 done
-if [ "$TID" = "$BEFORE" ]; then
-    log_error "没有观察到新的 update-formula run，请到 tap 的 Actions 页确认"
-    exit 1
-fi
-log_step "等待 tap run ${TID}"
-run_cmd gh run watch "$TID" --repo "$TAP_REPO" --exit-status --interval 10
 
 log_step "快进 brew 的 tap clone 并升级本机"
 TAP_DIR="$(brew --repository junjiewwang/tap)"
