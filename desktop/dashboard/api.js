@@ -31,4 +31,5 @@ export const api = {
   vmHistory: () => request('GET', '/api/vm/dataplane/history'),
   reconcileStatus: () => request('GET', '/api/vm/reconcile/status'),
   gatewayReprobe: (from, to) => request('POST', '/api/vm/dataplane/gateway/reprobe', from ? { from, to } : undefined),
+  capture: (since, limit) => request('GET', `/api/capture?since=${since || 0}&limit=${limit || 2000}`),
 };

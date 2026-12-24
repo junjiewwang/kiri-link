@@ -5,6 +5,9 @@ see `CONTRIBUTING.md` for the release flow.
 
 ## Unreleased
 
+- Added the dashboard's "抓包" view: a faster (2s) live packet-header table
+  with filtering, pause and pcap export, plus a read-only MCP tool
+  `list_captured_packets` (`since`/`limit`). Capture stays off by default.
 - Added opt-in, header-only packet capture on the host TUN: `capture on`
   enables a bounded in-memory ring of IPv4/TCP/UDP/ICMP events with ports,
   `/api/capture` reads them and `/api/capture/export` writes a classic pcap

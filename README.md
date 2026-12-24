@@ -7,7 +7,7 @@
 
 - Mac 上的应用按**容器 IP 访问任意端口**，用 `容器名.docker` 解析到容器地址。
 - 不同容器网段经用户态网关互通，不受 Kiri 转发防火墙丢包影响。
-- 路由、拓扑与状态由 dashboard 和 11 个 MCP 工具查看与操作。
+- 路由、拓扑与状态由 dashboard 和 12 个 MCP 工具查看与操作。
 
 **适用与前置**：需要 macOS + Kiri 0.3.4 及以上（详见下方「快速开始」）；只处理 IPv4，
 原生 Linux Docker、IPv6 与 IP 分片未验证或未实现，dashboard/VM API/MCP 只连回环且无鉴权
@@ -25,8 +25,8 @@ Kiri 解决了「在 Mac 上跑容器」，但它的转发防火墙会丢掉内�
 | 按容器名访问 | `<容器名>.docker`、`<service>.<project>.docker`（端口 53534），任意 TCP/UDP 端口 |
 | 期望状态控制面 | 宿主机配置 → `routes` + `iptables_pairs` → VM 收敛，30 秒重推 |
 | Dashboard | 路由校验、容器清单、子网拓扑、网关状态、按网段速率（15 秒平均、自动单位）（`/`，仅回环） |
-| MCP | `kiri-link mcp` 暴露 11 个 stdio 工具，供 IDE/Agent 查询与写入 |
-| 抓包（可选） | `capture on` 开启后采集宿主 TUN 双向 IP 包头（不含载荷），`/api/capture` 查事件、`/api/capture/export` 导出 pcap；默认关闭、仅回环 |
+| MCP | `kiri-link mcp` 暴露 12 个 stdio 工具，供 IDE/Agent 查询与写入 |
+| 抓包（可选） | `capture on` 开启后采集宿主 TUN 双向 IP 包头（不含载荷），dashboard「抓包」页可过滤/暂停/导出 pcap，`/api/capture` 查事件；默认关闭、仅回环 |
 
 ## 架构
 
@@ -38,7 +38,7 @@ flowchart LR
     host["kiri-link（root 服务）"]
     tun["TUN utun0 + 内核路由"]
     dns["container-dns :53534<br/>容器名.docker"]
-    ui["Dashboard :2521 / MCP 11 工具"]
+    ui["Dashboard :2521 / MCP 12 工具"]
     conf --> host
     app --> host
     host --> tun

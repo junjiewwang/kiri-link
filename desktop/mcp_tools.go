@@ -82,6 +82,7 @@ func addTools(server *mcp.Server, d *daemon) {
 	removes := func() *mcp.ToolAnnotations {
 		return &mcp.ToolAnnotations{IdempotentHint: true, DestructiveHint: boolPtr(true)}
 	}
+	mcp.AddTool(server, &mcp.Tool{Name: "list_captured_packets", Description: "读取宿主 TUN 的抓包头事件（方向、协议、五元组、长度）；用 since 增量读取。抓包默认关闭，没有写接口，导出 pcap 用 /api/capture/export。", Annotations: read()}, t.listCapturedPackets)
 	mcp.AddTool(server, &mcp.Tool{Name: "get_status", Description: "本机 kiri-link 的总览：数据面、VM 是否可达、隧道地址、已配置路由数、容器名解析后缀、子网互通网关与各网段对状态。排查前先调它。", Annotations: read()}, t.getStatus)
 	mcp.AddTool(server, &mcp.Tool{Name: "list_routes", Description: "列出已放行的网段，以及每条在 Mac 内核路由和 VM 放行前缀里是否真的生效。", Annotations: read()}, t.listRoutes)
 	mcp.AddTool(server, &mcp.Tool{Name: "list_subnets", Description: "列出可选的候选网段及来源（网关已打开 / 网关可达 / VM Docker 网桥 / 已生效放行网段 / 当前规则），并标注是否已放行。选 allow_route 的参数前先调它。", Annotations: &mcp.ToolAnnotations{IdempotentHint: true}}, t.listSubnets)

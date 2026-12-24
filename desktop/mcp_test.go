@@ -726,12 +726,13 @@ func TestServerListsEveryToolWithItsAnnotations(t *testing.T) {
 		byName[tool.Name] = tool
 	}
 	want := []string{"get_status", "list_routes", "list_subnets", "list_containers", "allow_route", "remove_route",
-		"connect_subnets", "remove_subnet_pair", "reprobe_subnet_pair", "set_container_dns", "check_connectivity"}
+		"connect_subnets", "remove_subnet_pair", "reprobe_subnet_pair", "set_container_dns", "check_connectivity",
+		"list_captured_packets"}
 	slices.Sort(want)
 	if !slices.Equal(names, want) {
 		t.Errorf("tools = %v, want %v", names, want)
 	}
-	for _, readOnly := range []string{"get_status", "list_routes", "list_containers", "check_connectivity"} {
+	for _, readOnly := range []string{"get_status", "list_routes", "list_containers", "check_connectivity", "list_captured_packets"} {
 		if a := byName[readOnly].Annotations; a == nil || !a.ReadOnlyHint {
 			t.Errorf("%s must be annotated read-only, got %+v", readOnly, a)
 		}
@@ -831,7 +832,7 @@ func TestStdioServerSpeaksOnlyJSONRPCOnStdout(t *testing.T) {
 	defer session.Close()
 
 	listed, err := session.ListTools(ctx, nil)
-	if err != nil || len(listed.Tools) != 11 {
+	if err != nil || len(listed.Tools) != 12 {
 		t.Fatalf("tools over stdio: %d, err %v", len(listed.Tools), err)
 	}
 	res, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "list_containers", Arguments: map[string]any{"query": "web"}})

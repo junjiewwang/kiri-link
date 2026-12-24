@@ -378,3 +378,11 @@ target 与运行时依赖。
 - 源码构建的 VM 镜像未注入版本，`/api/health` 报 `version=dev`。
 - `brew services start` 有三条告警（`sudo` 非绝对路径、root:admin 归属、
   root 服务登录启动提示），沿袭旧公式写法，功能已验证正常。
+
+## 抓包界面与 MCP 工具的检查（2026-12-24）
+
+`desktop/mcp_test.go` 的工具清单断言含 `list_captured_packets`，并要求它标注
+read-only；`capture_test.go` 覆盖抓包底座与 HTTP handler。
+前端 `capture.js` 由 `make check-frontend`（`node --check desktop/dashboard/*.js`）
+覆盖语法；视图注册在 `regions.js` 的 `TAB_VIEWS`，`TAB_IDS` 与键盘导航自动包含。
+抓包页用独立的 2 秒轮询（`api.capture(since, limit)`），不影响 15 秒仪表盘刷新。

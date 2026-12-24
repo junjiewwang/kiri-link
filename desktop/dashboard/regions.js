@@ -2,13 +2,14 @@
 // its structure key, markup, scroll container and post-render lifecycle, so
 // app.js only orchestrates: adding an area means adding one entry here.
 import { ui, stable } from './core.js';
-import { renderRoutes, renderConfig, renderContainers, topologyData } from './views.js';
+import { renderRoutes, renderConfig, renderContainers, renderCapture, topologyData } from './views.js';
 import { subnetOptions } from './model.js';
 import { signal } from './signal.js';
 import { renderDiagnostics } from './diagnostics.js';
 import { syncTopology, destroyTopology } from './topology.js';
+import { mountCapture, unmountCapture } from './capture.js';
 
-const TAB_VIEWS = { routes: renderRoutes, config: renderConfig, containers: renderContainers };
+const TAB_VIEWS = { routes: renderRoutes, config: renderConfig, containers: renderContainers, capture: renderCapture };
 
 export const TAB_IDS = Object.keys(TAB_VIEWS);
 
@@ -66,6 +67,8 @@ export const REGIONS = [
     render: () => (TAB_VIEWS[ui.tab] || TAB_VIEWS.routes)(),
     // The topology belongs to the config view; mount runs only on a rebuild.
     mount: (el, ctx) => {
+      if (ui.tab === 'capture') { destroyTopology(); mountCapture(el); return; }
+      unmountCapture();
       const canvas = ui.tab === 'config' ? el.querySelector('#topoCanvas') : null;
       if (!canvas) { destroyTopology(); return; }
       syncTopology(canvas, topologyData(ui.config?.iptables || [], subnetOptions()), ctx.reprobe);

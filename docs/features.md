@@ -43,7 +43,7 @@
   导出经典 pcap（LINKTYPE_RAW，`incl_len` 截断、`orig_len` 为真实长度）。
   开关由本地配置行决定，不提供写 API；关闭时采集点只有一次原子读。
   IPv4 头解析抽成 `parsePacketMeta` 由 DEBUG 日志与抓包共用。
-- **MCP**：`kiri-link mcp -port 2521` 暴露 11 个 stdio 工具，供 IDE/Agent
+- **MCP**：`kiri-link mcp -port 2521` 暴露 12 个 stdio 工具，供 IDE/Agent
   查询与写入；写入路径与 dashboard 共用同一套校验。
 - **部署**：`deploy/deploy-kiri.sh` 一条命令构建并替换 VM 容器，健康检查失败自动回滚；
   `--image=REF` 改为拉取已发布的镜像（GHCR `v0.1.0` 等）再沿用容器配置替换；

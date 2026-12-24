@@ -72,10 +72,11 @@ last_reconcile, last_error, unresolved}`.
 ## MCP
 
 `kiri-link mcp [-host 127.0.0.1] [-port 2521]` speaks stdio JSON-RPC; stdout
-carries only protocol frames. 11 tools: `get_status`, `list_routes`,
+carries only protocol frames. 12 tools: `get_status`, `list_routes`,
 `list_subnets`, `list_containers`, `check_connectivity`, `allow_route`,
 `remove_route`, `connect_subnets`, `remove_subnet_pair`,
-`reprobe_subnet_pair`, `set_container_dns`. Removals require `confirm: true`;
+`reprobe_subnet_pair`, `set_container_dns`, `list_captured_packets`
+(`since`/`limit`, read-only). Removals require `confirm: true`;
 write tools accept `wait_sec` (default 15 s). IDE config example:
 
 ```json

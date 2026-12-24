@@ -508,3 +508,19 @@ table.pair-table thead th { position: sticky; top: 0; z-index: 1; background: va
   .pair-plus { padding-bottom: 0; }
   .pair-add { width: 100%; }
 }
+
+/* 抓包视图：实时表，独立于 15 秒仪表盘刷新 */
+.capture-tools {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
+  margin-bottom: 14px; font-family: var(--mono); font-size: 11px;
+}
+.capture-tools label { display: flex; align-items: center; gap: 8px; color: var(--text-dim); }
+.capture-tools input {
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  color: var(--text); padding: 6px 10px; font: inherit; min-width: 180px;
+}
+.capture-tools .hint { color: var(--text-faint); }
+.capture-table { font-family: var(--mono); font-size: 11px; }
+.capture-table td { white-space: nowrap; }
+.capture-table tbody { display: block; max-height: 420px; overflow-y: auto; }
+.capture-table thead, .capture-table tr { display: table; width: 100%; table-layout: fixed; }

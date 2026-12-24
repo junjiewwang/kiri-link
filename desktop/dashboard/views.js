@@ -335,3 +335,20 @@ function containerHint(data, dns) {
     : data.error;
   return '当前没有运行中的容器';
 }
+
+// The capture view is a live table with its own fast poll (capture.js).
+export function renderCapture() {
+  return `<div class="panel capture-panel">` +
+    `<div class="panel-head"><span class="panel-title">抓包</span>` +
+    `<span class="panel-note" id="captureState" aria-live="polite">--</span></div>` +
+    `<div class="capture-tools">` +
+    `<label>过滤 <input id="captureFilter" type="search" placeholder="IP / 端口 / 协议" aria-label="过滤抓包事件"></label>` +
+    `<button class="btn" id="capturePause" type="button" aria-pressed="false">暂停</button>` +
+    `<a class="btn" href="/api/capture/export" download="kiri-link.pcap">导出 pcap</a>` +
+    `<span class="hint">默认关闭：在 kiri-link.conf 加 capture on 并重启服务；仅保留 96 字节包头，不含载荷。</span>` +
+    `</div>` +
+    `<table class="capture-table"><thead><tr>` +
+    `<th>序号</th><th>时间</th><th>方向</th><th>协议</th><th>源 → 目的</th><th>长度</th>` +
+    `</tr></thead><tbody id="captureRows"></tbody></table>` +
+    `</div>`;
+}

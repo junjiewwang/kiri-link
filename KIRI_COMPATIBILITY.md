@@ -18,7 +18,7 @@ is a separate project (Apache-2.0).
 | cross-subnet container traffic where Kiri drops kernel forwarding | gateway: TCP/UDP/ICMP, 64MB at 61–145 MB/s |
 | name resolution beyond Kiri's 80/443 router | `<name>.docker` on 53534, including non-HTTP ports |
 | one-command deploy with rollback | ~3 s, health check with automatic rollback |
-| agent-operable topology and status | 11 MCP tools accepted in a real environment |
+| agent-operable topology and status | 12 MCP tools accepted in a real environment |
 
 Measurements come from real-environment acceptance runs; see `README.md`
 ("实测过的价值证据") for the summary.

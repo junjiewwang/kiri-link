@@ -254,3 +254,36 @@ func (t *mcpTools) listContainers(ctx context.Context, _ *mcp.CallToolRequest, i
 	}
 	return nil, out, nil
 }
+
+type captureIn struct {
+	Since uint64 `json:"since,omitempty" jsonschema:"只返回序号大于 since 的事件，用于增量读取"`
+	Limit int    `json:"limit,omitempty" jsonschema:"最多返回多少条；默认 50，上限 2000"`
+}
+
+type captureOut struct {
+	Enabled  bool         `json:"enabled" jsonschema:"抓包开关是否开启；由本地配置的 capture on 决定，没有写接口"`
+	Latest   uint64       `json:"latest" jsonschema:"当前最新事件序号，可作为下次的 since"`
+	Capacity int          `json:"capacity" jsonschema:"内存环形缓冲的容量"`
+	Snaplen  int          `json:"snaplen" jsonschema:"每个包保留的头部字节上限；不含应用载荷"`
+	Packets  []packetMeta `json:"packets" jsonschema:"包头事件，最旧在前"`
+	Hint     string       `json:"hint,omitempty" jsonschema:"未开启时的提示"`
+}
+
+func (t *mcpTools) listCapturedPackets(ctx context.Context, _ *mcp.CallToolRequest, in captureIn) (*mcp.CallToolResult, captureOut, error) {
+	out := captureOut{}
+	limit := in.Limit
+	if limit <= 0 {
+		limit = 50
+	}
+	if limit > captureCapacity {
+		limit = captureCapacity
+	}
+	path := fmt.Sprintf("/api/capture?since=%d&limit=%d", in.Since, limit)
+	if err := t.d.get(ctx, path, &out); err != nil {
+		return nil, out, err
+	}
+	if !out.Enabled {
+		out.Hint = "抓包默认关闭：在 kiri-link.conf 加 capture on 并重启服务；导出用 GET /api/capture/export"
+	}
+	return nil, out, nil
+}
