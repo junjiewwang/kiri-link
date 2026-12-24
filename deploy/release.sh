@@ -142,12 +142,19 @@ while [ "$ATTEMPT" -le "$MAX_TAP_ATTEMPTS" ]; do
     fi
     CONCLUSION=$(gh api "repos/${TAP_REPO}/actions/runs/${TID}" \
         --jq '.conclusion // "unknown"')
-    if [ "$CONCLUSION" != cancelled ]; then
-        log_error "tap run ${TID} 失败（conclusion=${CONCLUSION}），不重试；尝试过的 run: ${ATTEMPTED[*]}"
+    JOB_CONCLUSION=$(gh api "repos/${TAP_REPO}/actions/runs/${TID}/jobs" \
+        --jq '.jobs[0].conclusion // "unknown"')
+    JOB_STEPS=$(gh api "repos/${TAP_REPO}/actions/runs/${TID}/jobs" \
+        --jq '.jobs[0].steps | length')
+    # 容量取消有两种表现：run 本身 cancelled（人为/外部取消），或
+    # run=failure 但 job=cancelled 且没有任何 step（排队被丢弃）。
+    # 有 step 失败的真实 failure 绝不重试。
+    if [ "$CONCLUSION" != cancelled ] &&
+       { [ "$JOB_CONCLUSION" != cancelled ] || [ "$JOB_STEPS" != 0 ]; }; then
+        log_error "tap run ${TID} 失败（run=${CONCLUSION} job=${JOB_CONCLUSION} steps=${JOB_STEPS}），不重试；尝试过的 run: ${ATTEMPTED[*]}"
         exit 1
     fi
-    # 只有排队容量导致的 cancelled 才重试；真实失败必须暴露。
-    log_warn "tap run ${TID} 被取消（conclusion=cancelled），尝试重跑"
+    log_warn "tap run ${TID} 因取消/排队容量中断（run=${CONCLUSION} job=${JOB_CONCLUSION} steps=${JOB_STEPS}），尝试重跑"
     ATTEMPT=$((ATTEMPT + 1))
     if [ "$ATTEMPT" -gt "$MAX_TAP_ATTEMPTS" ]; then
         log_error "已尝试 ${MAX_TAP_ATTEMPTS} 次仍被取消；尝试过的 run: ${ATTEMPTED[*]}"
