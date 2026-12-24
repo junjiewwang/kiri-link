@@ -49,7 +49,8 @@ with `--cap-add NET_RAW`.
 
 1. Update `CHANGELOG.md` (drop `unreleased`, add the release notes) and make
    sure `main` CI is green.
-2. `git tag -a vX.Y.Z -m "vX.Y.Z"` and `git push origin vX.Y.Z` trigger
+2. From `main` in this repo: `git tag -a vX.Y.Z -m "vX.Y.Z"` and
+   `git push origin vX.Y.Z` trigger
    `.github/workflows/release.yml`: GoReleaser builds both binaries with
    `-ldflags "-X main.version=<version>"` and publishes `checksums.txt`; the
    VM image goes to `ghcr.io/junjiewwang/kiri-link-vm:<tag>` and `:latest`
@@ -63,8 +64,12 @@ with `--cap-add NET_RAW`.
    `Homebrew::SimulateSystem`, runs `ruby -c`, `brew style` and `brew audit`,
    and commits the formula only if it changed. The formula installs
    GoReleaser's pre-built darwin archives and keeps its `service` block;
-   GoReleaser's own `brews` section is intentionally not used.
-4. On the Mac: `brew reinstall junjiewwang/tap/kiri-link` (downloads the
+   GoReleaser's own `brews` section is intentionally not used. Check the run
+   with `gh run list --repo junjiewwang/homebrew-tap --workflow
+   update-formula.yml --limit 3`; it is idempotent, so a formula already at
+   that tag produces no commit.
+4. On the Mac: `brew upgrade junjiewwang/tap/kiri-link` (downloads the
    pre-built archive, no Go toolchain), then
    `sudo brew services restart kiri-link` (root service, interactive admin
-   auth), and check `/api/health`, `/api/config` and MCP `get_status`.
+   auth), and check `/api/status`, `/api/vm/health`, `/api/config` and MCP
+   `get_status`.
