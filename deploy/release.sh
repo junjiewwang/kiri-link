@@ -65,8 +65,9 @@ if [ -n "$(git -C "$PROJECT_ROOT" status --porcelain)" ]; then
     log_error "工作区不干净，先提交或清理"
     exit 1
 fi
-CI_CONCLUSION=$(gh run list --repo "$MAIN_REPO" --workflow ci.yml --branch main \
-    --limit 1 --json conclusion --jq '.[0].conclusion')
+CI_CONCLUSION=$(gh api \
+    "repos/${MAIN_REPO}/actions/workflows/ci.yml/runs?branch=main&per_page=1" \
+    --jq '.workflow_runs[0].conclusion // "unknown"')
 if [ "$CI_CONCLUSION" != success ]; then
     log_warn "main 最新 CI run 的 conclusion=${CI_CONCLUSION}（host job 常因 runner 容量 cancelled），请自行确认"
 fi
@@ -80,9 +81,16 @@ else
 fi
 
 log_step "等待 release workflow 完成"
-RID=$(gh run list --repo "$MAIN_REPO" --workflow release.yml --limit 1 \
-    --json databaseId --jq '.[0].databaseId')
-run_cmd gh run watch "$RID" --repo "$MAIN_REPO" --exit-status --interval 10
+RID=$(gh api "repos/${MAIN_REPO}/actions/workflows/release.yml/runs?per_page=1" \
+    --jq '.workflow_runs[0].databaseId')
+RID_CONCLUSION=$(gh api "repos/${MAIN_REPO}/actions/runs/${RID}" --jq '.conclusion // "pending"')
+if [ "$RID_CONCLUSION" = pending ] || [ "$RID_CONCLUSION" = "null" ]; then
+    run_cmd gh run watch "$RID" --repo "$MAIN_REPO" --exit-status --interval 10
+else
+    # 重跑已有 tag 时会拿到历史 run；不把它的历史结论当成当前失败，
+    # 产物是否就绪由下面的资产断言来判定。
+    log_info "release run ${RID} 已完成（conclusion=${RID_CONCLUSION}），跳过 watch，以资产断言为准"
+fi
 
 log_step "断言 release 资产"
 ASSETS=$(gh api "repos/${MAIN_REPO}/releases/tags/${TAG}" --jq '.assets[].name')
