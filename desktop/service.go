@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+	"github.com/junjiewwang/kiri-link/docker/capture"
 	"github.com/kardianos/service"
 	"github.com/op/go-logging"
 	"github.com/songgao/water"
@@ -152,6 +153,7 @@ func (c *Connector) run() {
 		}
 		copy([]byte(localIP), []byte(peer.To4()))
 		localIP[3]++
+		markOwnAPI()
 		if bind {
 			iface = setup(localIP, peer, subnet)
 		}
@@ -256,12 +258,12 @@ func (c *Connector) run() {
 				continue
 			}
 
-			// 抓包开关关闭时 captureNote 只做一次原子读
-			captureNote(buf[:n], n, "TUN->UDP")
+			// 抓包开关关闭时 Note 只做一次原子读
+			captureRing.Note(buf[:n], n, capture.DirHostToUDP)
 
 			// 记录详细的数据包信息（日志守卫：仅 DEBUG 级别才解析）
 			if logger.IsEnabledFor(logging.DEBUG) {
-				logPacketDetails(buf, n, "TUN->UDP")
+				logPacketDetails(buf, n, capture.DirHostToUDP)
 			}
 
 			if localIP[0] == buf[16] && localIP[1] == buf[17] && localIP[2] == buf[18] && localIP[3] == buf[19] {
@@ -312,11 +314,11 @@ func (c *Connector) run() {
 			continue
 		}
 
-		captureNote(data[:n], n, "UDP->TUN")
+		captureRing.Note(data[:n], n, capture.DirUDPToHost)
 
 		// 记录详细的数据包信息（日志守卫：仅 DEBUG 级别才解析）
 		if n > 1 && logger.IsEnabledFor(logging.DEBUG) {
-			logPacketDetails(data, n, "UDP->TUN")
+			logPacketDetails(data, n, capture.DirUDPToHost)
 		}
 
 		if bind {
@@ -404,7 +406,7 @@ func logNetworkDiagnostics(iface *water.Interface) {
 // 注意：调用方已通过 logger.IsEnabledFor(logging.DEBUG) 前置检查，此处不再重复检查
 // logPacketDetails reuses the capture parser so header parsing has one owner.
 func logPacketDetails(data []byte, n int, direction string) {
-	meta, err := parsePacketMeta(data, n, direction)
+	meta, err := capture.ParseMeta(data, n, direction)
 	if err != nil {
 		logger.Debugf("[PACKET %s] %v", direction, err)
 		return

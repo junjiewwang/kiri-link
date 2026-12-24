@@ -5,13 +5,42 @@ see `CONTRIBUTING.md` for the release flow.
 
 ## Unreleased
 
+- Split capture into a config feature flag and a session-scoped start/stop:
+  the dashboard hides the capture tab until `capture on` is present, the
+  config page enables/disables the feature (disabling stops a running
+  capture), and the capture page starts/stops with a tcpdump-like scope
+  (interface `host`/`vm`/`both`, quick fields for source/destination IP and
+  port, or an editable expression). Host and VM compile the same expression
+  in the shared capture module and apply it before copying packet bytes.
+
+- Capture events now mark the connector's own API traffic crossing the
+  tunnel (`api: true`): the dashboard hides it unless "显示连接器自身接口流量"
+  is ticked, and `list_captured_packets` leaves it out unless
+  `include_api=true`. The pcap export is unchanged and keeps every packet.
+
+- Capture now exports whole packets: the ring keeps up to the tunnel MTU
+  (1400 bytes) a packet instead of 96 bytes, so the pcap holds complete
+  requests and responses. The JSON API still reports headers only. The
+  dashboard's capture view gained an on/off switch (`PUT /api/config/basic`
+  with `capture`), shows times in the viewer's timezone, starts empty when
+  capture is turned on again, and reports an unreachable host endpoint.
+
+- Added a VM-side observation point: the same `capture on` line now reaches the
+  VM netstack through the desired state, whose `/api/capture` and
+  `/api/capture/export` mirror the tunnel's two edges with the same read-only
+  JSON and pcap shapes. Host and VM directions line up, so the dashboard can
+  switch observation points and MCP can pass `source=vm` to
+  `list_captured_packets`. Older VM images simply have no such endpoints.
+- Moved the ring, IPv4 parser, pcap writer and capture handlers into the shared
+  `docker/capture` module: both connectors use one implementation.
 - Added the dashboard's "抓包" view: a faster (2s) live packet-header table
   with filtering, pause and pcap export, plus a read-only MCP tool
   `list_captured_packets` (`since`/`limit`). Capture stays off by default.
-- Added opt-in, header-only packet capture on the host TUN: `capture on`
+- Added opt-in packet capture on the host TUN: `capture on`
   enables a bounded in-memory ring of IPv4/TCP/UDP/ICMP events with ports,
   `/api/capture` reads them and `/api/capture/export` writes a classic pcap
-  with truncated records. Disabled by default; no payload is retained.
+  with truncated records (superseded above: whole packets are kept now).
+  Disabled by default.
 
 ## 0.2.0
 

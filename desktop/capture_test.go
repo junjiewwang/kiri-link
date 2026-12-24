@@ -1,18 +1,28 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/junjiewwang/kiri-link/docker/capture"
 )
 
-func ipv4Packet(protocol byte, frag uint16, extra int) []byte {
+func ipv4Packet(protocol byte, extra int) []byte {
 	b := make([]byte, 20+extra)
 	b[0] = 0x45
 	binary.BigEndian.PutUint16(b[2:4], uint16(len(b)))
-	binary.BigEndian.PutUint16(b[6:8], frag)
 	b[8] = 64
 	b[9] = protocol
 	copy(b[12:16], []byte{172, 18, 0, 5})
@@ -20,157 +30,15 @@ func ipv4Packet(protocol byte, frag uint16, extra int) []byte {
 	return b
 }
 
-func TestParsePacketMeta(t *testing.T) {
-	tcp := ipv4Packet(6, 0, 4)
-	binary.BigEndian.PutUint16(tcp[20:22], 54321)
-	binary.BigEndian.PutUint16(tcp[22:24], 8080)
-	udp := ipv4Packet(17, 0, 8)
-	binary.BigEndian.PutUint16(udp[20:22], 53534)
-	binary.BigEndian.PutUint16(udp[22:24], 53)
-	icmp := ipv4Packet(1, 0, 4)
-	icmp[20], icmp[21] = 8, 0
-	fragment := ipv4Packet(6, 1, 4)
-	binary.BigEndian.PutUint16(fragment[20:22], 1234)
-
-	for _, tc := range []struct {
-		name     string
-		data     []byte
-		protocol string
-		sport    int
-		dport    int
-		fragment int
-	}{
-		{"tcp", tcp, "TCP", 54321, 8080, 0},
-		{"udp", udp, "UDP", 53534, 53, 0},
-		{"icmp", icmp, "ICMP", 0, 0, 0},
-		{"fragment has no ports", fragment, "TCP", 0, 0, 1},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			m, err := parsePacketMeta(tc.data, len(tc.data), "TUN->UDP")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if m.Protocol != tc.protocol || m.SrcPort != tc.sport || m.DstPort != tc.dport ||
-				m.Fragment != tc.fragment || m.Src != "172.18.0.5" || m.Dst != "192.168.252.2" ||
-				m.Length != len(tc.data) || m.TTL != 64 || m.Direction != "TUN->UDP" {
-				t.Fatalf("unexpected meta: %+v", m)
-			}
-		})
-	}
-}
-
-func TestParsePacketMetaRejects(t *testing.T) {
-	short := ipv4Packet(6, 0, 0)[:19]
-	v6 := ipv4Packet(6, 0, 4)
-	v6[0] = 0x65
-	badIHL := ipv4Packet(6, 0, 4)
-	badIHL[0] = 0x4f // IHL 60 > packet size
-	for _, tc := range []struct {
-		name string
-		data []byte
-		n    int
-	}{
-		{"short", short, len(short)},
-		{"not ipv4", v6, len(v6)},
-		{"bad header length", badIHL, len(badIHL)},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if _, err := parsePacketMeta(tc.data, tc.n, "UDP->TUN"); err == nil {
-				t.Fatal("expected an error")
-			}
-		})
-	}
-}
-
-func resetCapture(t *testing.T) {
-	t.Helper()
-	captureMu.Lock()
-	captureBuf = make([]capturedPacket, captureCapacity)
-	captureHead, captureCount, captureSeq = 0, 0, 0
-	captureMu.Unlock()
-	captureOn.Store(false)
-}
-
-func TestCaptureNoteDisabledIsFree(t *testing.T) {
-	resetCapture(t)
-	captureNote(ipv4Packet(6, 0, 4), 24, "TUN->UDP")
-	packets, latest := captureSnapshot(0, 0)
-	if len(packets) != 0 || latest != 0 {
-		t.Fatalf("disabled capture recorded events: %+v latest=%d", packets, latest)
-	}
-}
-
-func TestCaptureRingAndSnapshot(t *testing.T) {
-	resetCapture(t)
-	captureOn.Store(true)
-	pkt := ipv4Packet(17, 0, 8)
-	for i := 0; i < 3; i++ {
-		captureNote(pkt, len(pkt), "TUN->UDP")
-	}
-	packets, latest := captureSnapshot(0, 0)
-	if len(packets) != 3 || latest != 3 {
-		t.Fatalf("want 3 events latest=3, got %d latest=%d", len(packets), latest)
-	}
-	if packets[0].Seq != 1 || packets[2].Seq != 3 || packets[2].Protocol != "UDP" {
-		t.Fatalf("unexpected order/content: %+v", packets)
-	}
-	since, latest2 := captureSnapshot(2, 0)
-	if len(since) != 1 || since[0].Seq != 3 || latest2 != 3 {
-		t.Fatalf("since=2 should return only seq 3: %+v latest=%d", since, latest2)
-	}
-	limited, _ := captureSnapshot(0, 2)
-	if len(limited) != 2 || limited[0].Seq != 2 {
-		t.Fatalf("limit=2 should return the newest two: %+v", limited)
-	}
-}
-
-func TestCaptureRingCapacity(t *testing.T) {
-	resetCapture(t)
-	captureOn.Store(true)
-	pkt := ipv4Packet(6, 0, 4)
-	for i := 0; i < captureCapacity+5; i++ {
-		captureNote(pkt, len(pkt), "UDP->TUN")
-	}
-	packets, latest := captureSnapshot(0, 0)
-	if len(packets) != captureCapacity || latest != uint64(captureCapacity+5) {
-		t.Fatalf("ring should keep %d events, latest=%d, got %d/%d",
-			captureCapacity, captureCapacity+5, len(packets), latest)
-	}
-	if packets[0].Seq != 6 || packets[len(packets)-1].Seq != uint64(captureCapacity+5) {
-		t.Fatalf("ring should evict the oldest: first=%d last=%d", packets[0].Seq, packets[len(packets)-1].Seq)
-	}
-}
-
-func TestCapturePCAP(t *testing.T) {
-	resetCapture(t)
-	captureOn.Store(true)
-	pkt := ipv4Packet(6, 0, 100) // longer than snaplen
-	captureNote(pkt, len(pkt), "TUN->UDP")
-	out := capturePCAP()
-	if len(out) != 24+16+captureSnapLen {
-		t.Fatalf("unexpected pcap size %d", len(out))
-	}
-	word := func(i int) uint32 {
-		return binary.LittleEndian.Uint32(out[i*4 : i*4+4])
-	}
-	if word(0) != 0xa1b2c3d4 || word(4) != captureSnapLen || word(5) != pcapLinkRawIP {
-		t.Fatalf("bad pcap header: % x", out[:24])
-	}
-	if binary.LittleEndian.Uint32(out[24+8:24+12]) != captureSnapLen ||
-		binary.LittleEndian.Uint32(out[24+12:24+16]) != uint32(len(pkt)) {
-		t.Fatalf("bad pcap record: incl/orig length")
-	}
-	if string(out[24+16:24+20]) != string(pkt[:4]) {
-		t.Fatal("pcap record does not start with the IP header")
-	}
-}
-
-func TestCaptureHandlers(t *testing.T) {
-	resetCapture(t)
-	captureOn.Store(true)
-	pkt := ipv4Packet(17, 0, 8)
-	captureNote(pkt, len(pkt), "TUN->UDP")
-	captureNote(pkt, len(pkt), "UDP->TUN")
+// The host's handlers are thin adapters: the ring, parser, pcap writer and
+// JSON shapes have their own tests in the shared capture package.
+func TestHostCaptureHandlers(t *testing.T) {
+	captureRing.Reset()
+	t.Cleanup(captureRing.Reset)
+	captureRing.SetEnabled(true)
+	pkt := ipv4Packet(17, 8)
+	captureRing.Note(pkt, len(pkt), capture.DirHostToUDP)
+	captureRing.Note(pkt, len(pkt), capture.DirUDPToHost)
 
 	rec := httptest.NewRecorder()
 	handleAPICapture(rec, httptest.NewRequest(http.MethodGet, "/api/capture?since=1&limit=1", nil))
@@ -178,19 +46,19 @@ func TestCaptureHandlers(t *testing.T) {
 		t.Fatalf("status %d", rec.Code)
 	}
 	var body struct {
-		Enabled  bool         `json:"enabled"`
-		Latest   uint64       `json:"latest"`
-		Capacity int          `json:"capacity"`
-		Snaplen  int          `json:"snaplen"`
-		Packets  []packetMeta `json:"packets"`
+		Enabled  bool           `json:"enabled"`
+		Latest   uint64         `json:"latest"`
+		Capacity int            `json:"capacity"`
+		Snaplen  int            `json:"snaplen"`
+		Packets  []capture.Meta `json:"packets"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if !body.Enabled || body.Latest != 2 || body.Capacity != captureCapacity || body.Snaplen != captureSnapLen {
+	if !body.Enabled || body.Latest != 2 || body.Capacity != capture.Capacity || body.Snaplen != capture.SnapLen {
 		t.Fatalf("unexpected state: %+v", body)
 	}
-	if len(body.Packets) != 1 || body.Packets[0].Seq != 2 || body.Packets[0].Direction != "UDP->TUN" {
+	if len(body.Packets) != 1 || body.Packets[0].Seq != 2 || body.Packets[0].Direction != capture.DirUDPToHost {
 		t.Fatalf("since=1&limit=1 should return the second event: %+v", body.Packets)
 	}
 
@@ -211,3 +79,212 @@ func TestCaptureHandlers(t *testing.T) {
 		}
 	}
 }
+
+// source=vm must go through the VM reverse proxy's path, and no other source
+// may be accepted: the MCP tool is read-only and has no write fallback.
+func TestListCapturedPacketsSources(t *testing.T) {
+	var seen []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = append(seen, r.URL.Path)
+		writeJSON(w, map[string]any{"enabled": true, "latest": 7, "capacity": capture.Capacity,
+			"snaplen": capture.SnapLen, "packets": []capture.Meta{}})
+	}))
+	defer srv.Close()
+	tools := &mcpTools{d: &daemon{base: srv.URL, http: &http.Client{Timeout: time.Second}}}
+	for _, tc := range []struct{ source, path string }{
+		{"", "/api/capture"},
+		{"host", "/api/capture"},
+		{"vm", "/api/vm/capture"},
+	} {
+		_, out, err := tools.listCapturedPackets(context.Background(), nil, captureIn{Source: tc.source, Limit: 3})
+		if err != nil || !out.Enabled || out.Latest != 7 {
+			t.Fatalf("source=%q: out=%+v err=%v", tc.source, out, err)
+		}
+	}
+	if len(seen) != 3 || seen[0] != "/api/capture" || seen[1] != "/api/capture" || seen[2] != "/api/vm/capture" {
+		t.Fatalf("unexpected paths: %v", seen)
+	}
+	if _, _, err := tools.listCapturedPackets(context.Background(), nil, captureIn{Source: "elsewhere"}); err == nil {
+		t.Fatal("an unknown source should be refused")
+	}
+}
+
+// The page's switch is the `capture on` config line, written through the
+// existing basic-config API: on adds it, off removes it, and off is no error
+// when it is already absent. A reload applies it to the ring, and only a
+// real off-to-on change starts a new, empty capture.
+func TestConfigCaptureSwitch(t *testing.T) {
+	dir := t.TempDir()
+	oldFile := configFile
+	configFile = filepath.Join(dir, "kiri-link.conf")
+	defer func() { configFile = oldFile }()
+	if err := os.WriteFile(configFile, []byte("addr 127.0.0.1/8\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	captureRing.Reset()
+	t.Cleanup(captureRing.Reset)
+	oldFeature := captureFeature.Load()
+	captureFeature.Store(false)
+	t.Cleanup(func() {
+		captureFeature.Store(oldFeature)
+		captureSession.Lock()
+		captureSession.captureScope = captureScope{}
+		captureSession.Unlock()
+	})
+	put := func(on bool) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		body, _ := json.Marshal(map[string]bool{"capture": on})
+		handleAPIConfigBasic(rec, httptest.NewRequest(http.MethodPut, "/api/config/basic", bytes.NewReader(body)))
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"ok":true`) {
+			t.Fatalf("capture=%t: %d %s", on, rec.Code, rec.Body.String())
+		}
+	}
+	content := func() string {
+		b, err := os.ReadFile(configFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+
+	state := func(method string, body any) map[string]any {
+		t.Helper()
+		var raw io.Reader
+		if body != nil {
+			b, _ := json.Marshal(body)
+			raw = bytes.NewReader(b)
+		}
+		rec := httptest.NewRecorder()
+		handleAPICaptureState(rec, httptest.NewRequest(method, "/api/capture/state", raw))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status %d", method, rec.Code)
+		}
+		var out map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+
+	put(true)
+	if !strings.Contains(content(), "capture on") {
+		t.Fatalf("capture on was not written: %q", content())
+	}
+	loadConfig(nil, false)
+	if !captureFeature.Load() || captureRing.Enabled() {
+		t.Fatal("the feature should be on but no capture started yet")
+	}
+	if got := state(http.MethodGet, nil); got["feature"] != true || got["running"] != false {
+		t.Fatalf("unexpected session state: %+v", got)
+	}
+	if got := state(http.MethodPut, map[string]any{"running": true}); got["ok"] == false {
+		t.Fatal("a running start should be accepted when the feature is on")
+	}
+	if got := state(http.MethodPut, map[string]any{"running": true, "target": "host", "filter": "udp"}); got["message"] != "请先停止抓包再修改范围" {
+		t.Fatalf("scope change while running should be refused: %+v", got)
+	}
+	// The accepted start used the default scope (both, no filter); change it.
+	state(http.MethodPut, map[string]any{"running": false})
+	got := state(http.MethodPut, map[string]any{"running": true, "target": "host", "filter": "tcp and dst port 8080"})
+	if got["running"] != true || got["target"] != "host" || got["filter"] != "tcp and dst port 8080" || !captureRing.Enabled() {
+		t.Fatalf("start with scope: %+v", got)
+	}
+	if vm, expr := captureDesired(); vm || expr != "" {
+		t.Fatal("a host-only target must not ask the VM to capture")
+	}
+	pkt := ipv4Packet(6, 4)
+	binary.BigEndian.PutUint16(pkt[22:24], 8080)
+	captureRing.Note(pkt, len(pkt), capture.DirHostToUDP)
+	other := ipv4Packet(6, 4)
+	binary.BigEndian.PutUint16(other[22:24], 2522)
+	captureRing.Note(other, len(other), capture.DirHostToUDP)
+	if events, _ := captureRing.Snapshot(0, 0); len(events) != 1 || events[0].DstPort != 8080 {
+		t.Fatalf("the expression should filter before the ring: %+v", events)
+	}
+	if got := state(http.MethodPut, map[string]any{"running": true, "target": "vm"}); got["message"] != "请先停止抓包再修改范围" {
+		t.Fatalf("changing the target while running must be refused: %+v", got)
+	}
+	// Disabling the feature stops a running capture and its VM counterpart.
+	put(false)
+	put(false) // already off: not an error
+	loadConfig(nil, false)
+	if captureFeature.Load() || captureRing.Enabled() || captureSessionView().Running {
+		t.Fatal("disabling the feature should stop the capture")
+	}
+	if vm, expr := captureDesired(); vm || expr != "" {
+		t.Fatal("the VM must be stopped too")
+	}
+	if got := state(http.MethodPut, map[string]any{"running": true}); got["message"] != "抓包功能未启用：请先在配置页启用" {
+		t.Fatalf("start must be refused while the feature is off: %+v", got)
+	}
+
+	// A fresh session after re-enabling starts empty and with no filter.
+	put(true)
+	loadConfig(nil, false)
+	if events, _ := captureRing.Snapshot(0, 0); captureRing.Enabled() || len(events) != 1 {
+		t.Fatalf("enabling the feature must not start a capture: %+v", events)
+	}
+	if got := state(http.MethodPut, map[string]any{"running": true, "filter": "not tcp"}); got["ok"] == false || got["message"] != nil {
+		t.Fatalf("a valid expression should be accepted: %+v", got)
+	}
+	if got := state(http.MethodPut, map[string]any{"running": false}); got["running"] != false {
+		t.Fatalf("stop: %+v", got)
+	}
+	if got := state(http.MethodPut, map[string]any{"running": true, "target": "bogus"}); got["message"] != "target 只能是 host、vm 或 both" {
+		t.Fatalf("invalid target: %+v", got)
+	}
+	if got := state(http.MethodPut, map[string]any{"running": true, "filter": "bogus"}); !strings.Contains(fmt.Sprint(got["message"]), "抓包表达式无效") {
+		t.Fatalf("invalid expression: %+v", got)
+	}
+	if got := state(http.MethodPut, map[string]any{"running": true, "target": "both"}); got["target"] != "both" {
+		t.Fatalf("both targets: %+v", got)
+	}
+	if vm, expr := captureDesired(); !vm || expr != "" {
+		t.Fatal("both targets should ask the VM to capture too")
+	}
+}
+
+// The host names the VM's API as it is reached over the tunnel, and the MCP
+// tool leaves those marked packets out unless asked for them.
+func TestOwnAPIMarkedOnHostAndHiddenFromMCPByDefault(t *testing.T) {
+	captureRing.Reset()
+	t.Cleanup(captureRing.Reset)
+	own, ok := ownAPI(net.IPv4(192, 168, 252, 1).To4(), 2522)
+	if !ok {
+		t.Fatal("an IPv4 address and a valid port name an API")
+	}
+	captureRing.SetOwn(own)
+	if _, ok := ownAPI(net.IPv4(192, 168, 252, 1).To4(), 0); ok {
+		t.Fatal("port 0 names no API")
+	}
+	captureRing.SetEnabled(true)
+	toAPI := ipv4Packet(6, 4)
+	copy(toAPI[16:20], []byte{192, 168, 252, 1})
+	binary.BigEndian.PutUint16(toAPI[22:24], 2522)
+	captureRing.Note(toAPI, len(toAPI), capture.DirHostToUDP)
+	captureRing.Note(ipv4Packet(6, 4), 24, capture.DirHostToUDP)
+	events, _ := captureRing.Snapshot(0, 0)
+	if len(events) != 2 || !events[0].API || events[1].API {
+		t.Fatalf("only the VM API's packet should be marked: %+v", events)
+	}
+
+	var raw []byte
+	tools := &mcpTools{d: &daemon{base: "http://127.0.0.1:1", http: &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader(raw)), Header: http.Header{}}, nil
+	})}}}
+	raw, _ = json.Marshal(map[string]any{"enabled": true, "latest": 2, "packets": events})
+	_, out, err := tools.listCapturedPackets(context.Background(), nil, captureIn{})
+	if err != nil || len(out.Packets) != 1 || out.Packets[0].Seq != 2 {
+		t.Fatalf("default: %+v err=%v", out.Packets, err)
+	}
+	_, out, err = tools.listCapturedPackets(context.Background(), nil, captureIn{IncludeAPI: true})
+	if err != nil || len(out.Packets) != 2 {
+		t.Fatalf("include_api: %+v err=%v", out.Packets, err)
+	}
+}
+
+// roundTrip is a client transport that answers from a function.
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

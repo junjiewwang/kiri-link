@@ -386,3 +386,83 @@ read-only；`capture_test.go` 覆盖抓包底座与 HTTP handler。
 前端 `capture.js` 由 `make check-frontend`（`node --check desktop/dashboard/*.js`）
 覆盖语法；视图注册在 `regions.js` 的 `TAB_VIEWS`，`TAB_IDS` 与键盘导航自动包含。
 抓包页用独立的 2 秒轮询（`api.capture(since, limit)`），不影响 15 秒仪表盘刷新。
+
+## 抓包 VM 观测点的检查（2026-12-24）
+
+共享模块 `docker/capture` 由新的 `make check-capture`（`go vet` +
+`go test -race -count=1`）覆盖：TCP/UDP/ICMP 与分片的解析、非法包拒绝、
+关闭态不记录、环形缓冲的 `since`/`limit`/容量、pcap 头与记录、两个只读
+handler 的 405；`BenchmarkNoteDisabled/Enabled` 给出单包采集点开销。
+`go.work` 加入该模块，`desktop/go.mod` 与 `docker/go.mod` 用本地 `replace`
+引用，因此 workspace、`GOWORK=off` 独立模块与 `./docker` 镜像构建上下文
+三种模式都能解析；CI 的 `vm` job 加了 `make check-capture` 与
+`make check-modules`。注意 `go work sync`（goreleaser 的 before hook 会跑）
+会删掉两个 go.mod 里的本地 `require`（workspace 的 `use` 已覆盖），而
+`./docker` 镜像上下文没有 `go.work`，会因「replaced but not required」失败；
+`make check-modules` 用 `GOWORK=off` 复现这种构建，防止只在发布时才发现。
+
+`docker/internal/dataplane/netstack_test.go` 的
+`TestNetstackCaptureMirrorsBothEdges` 用真实 netstack 验证四个事件：
+到隧道地址的 ping（入口 + 经 link 的出口）、到放行容器的 ping
+（入口 + 直写 `out` 的 echo 中继出口），并断言 pcap 有记录；
+`TestNetstackCaptureDisabledRecordsNothing` 验证关闭态零记录。
+`docker/vm_capture_test.go` 覆盖 VM 只读 API（空环、事件、导出、405、
+无环时 404）与 `capture` 字段经 desired-state 开关、周期性 reconcile
+不丢失开关状态、没有该字段时关闭。
+`desktop/capture_test.go` 现在是薄适配层的检查，另加
+`TestListCapturedPacketsSources` 断言 MCP 的 `source=host|vm` 路径与
+未知来源拒绝。
+
+## 抓包整包导出与页面开关的检查（2026-12-24）
+
+`docker/capture/capture_test.go`：`TestPCAPKeepsWholePackets`（1200 字节的包
+整包进 pcap，头部与应用数据原样）、`TestPCAPTruncatesOnlyBeyondSnapLen`
+（超过 1400 字节才截断，`orig_len` 为真实长度）、
+`TestTurningOnClearsTheEarlierCapture`（由关到开清空环、序号延续、
+重复设置已开状态不清空、关闭后仍可导出）。基准：关闭 1.32–1.33 ns/op，
+开启 272–276 ns/op（120 字节包）、419–421 ns/op（1400 字节包）。
+
+`desktop/capture_test.go` 的 `TestConfigCaptureSwitch` 走真实的
+`handleAPIConfigBasic` → 配置文件 → `loadConfig` 链路：`capture:true` 写入
+`capture on`，`capture:false` 删除该行且该行不存在时不报错；配置未变的重读
+不会清空环；由关到开时清空。该测试顺带覆盖了路由注册：此前
+`handleAPIConfigBasic` 有函数但没有 `mux.HandleFunc`，接口返回 404，
+日志级别的「保存」按钮因此一直不可用，本次一并修复。
+
+真实二进制的隔离实例验证（本机编译的 `kiri-link` 与 `kiri-link-vm`，
+`-bind=false`、临时配置、独立端口）：
+- 单独的 VM 实例：注入一个带 760 字节数据的 TCP 包，`/api/capture` 只有 1 个
+  包头事件（不含任何包字节），导出的 pcap 记录 `incl_len=orig_len=760`，
+  `tcpdump -A` 能直接读出注入的数据。
+- 宿主 + VM 联动，CDP 操作真实页面：初始「未开启 / 开启抓包」；点按钮后
+  配置文件出现 `capture on`，页面在热加载后变为「已开启 / 关闭抓包」，
+  宿主环开启，VM 环经期望状态开启；再点变为「未开启」、配置行删除、两端
+  关闭；再点开启后两端为空；用脚本让宿主接口失败时页面显示
+  「宿主抓包接口不可达」，恢复后回到「已开启」；页面无未捕获脚本异常。
+- 隔离实例里宿主与 VM 同机，VM 接口请求不经过隧道，没有隧道流量，
+  所以「表格时间为本地时间」「真实流量下整包 pcap」「非零序号时重新开启
+  清空」这三项在真实环境确认，结果见 `docs/packet-capture.md`「真实环境部署
+  与复验」。
+
+## 连接器自身接口流量标记的检查（2026-12-24）
+
+`docker/capture/capture_test.go` 的 `TestOwnAPIIsMarkedNotDropped` 与
+`desktop/capture_test.go` 的 `TestOwnAPIMarkedOnHostAndHiddenFromMCPByDefault`
+覆盖标记规则与 MCP 的 `include_api`；真实环境的页面与接口验证见
+`docs/packet-capture.md`「连接器自身接口流量的标记与默认隐藏」。
+
+## 功能开关、会话级开始/停止与表达式的检查（2026-12-24）
+
+`docker/capture/filter_test.go` 覆盖 tcpdump 风格表达式的优先级、隐式 and、
+括号、not、src/dst、host/net/port/proto 与非法表达式拒绝；
+`TestRingFilterKeepsOnlyMatchingPackets` 断言被过滤的包既不进事件也不进
+pcap。`desktop/capture_test.go` 的 `TestConfigCaptureSwitch` 走真实的
+「配置行 → 功能开关 → `/api/capture/state` 开始/停止 → 表达式过滤 →
+功能停用级联停止」链路，并覆盖运行中改范围被拒绝、无效 target/表达式、
+功能未启用时拒绝开始。`docker/vm_capture_test.go` 的
+`TestDesiredStateAppliesCaptureFilter` 断言 VM 用同一表达式过滤、无效表达式
+会使收敛报错并停掉采集。
+
+真实环境验证见 `docs/packet-capture.md`：功能开关与开始/停止分离、快捷字段
+拼表达式、两端 `not port 2522` / `port 2522` 的过滤效果、pcap 只含匹配包、
+运行中改范围被拒、功能停用级联停止。

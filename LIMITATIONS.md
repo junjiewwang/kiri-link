@@ -19,12 +19,15 @@ Documented from real-environment measurements, not guessed.
   desired state (seconds).
 - **`-addr` must match the host tunnel network**; the default is
   `192.168.252.1/24`. A mismatch shows as growing `denied` counters on the VM.
-- **Packet capture is opt-in and header-only**: `capture on` mirrors both
-  directions of the host TUN into a 2000-event in-memory ring, truncated to
-  96 bytes per packet, so no application payload is retained. It adds work to
-  the user-space path (see the throughput note below), so it is disabled by
-  default; the pcap export contains truncated headers, not full frames, and
-  only packets crossing the tunnel, not the container-side netstack sessions.
+- **Packet capture is opt-in, and its export holds whole packets**: `capture on`
+  mirrors the host TUN's two directions and, on a new enough VM image, the
+  tunnel netstack's two edges into separate 2000-packet in-memory rings of up
+  to 1400 bytes each (about 2.8 MB a ring). The JSON API reports headers only,
+  but the ring and the pcap export contain application data, so keep the
+  export as carefully as the traffic it holds. It adds work to the
+  user-space path (see the throughput note below), so it is disabled by
+  default; it shows only packets crossing the tunnel, not the bridge gateway's internal
+  container-to-container traffic or the container-side netstack sessions.
 - **No authn**: dashboard, VM API and MCP are loopback/private-network only.
   Do not expose port 2521 or 2522 externally.
 - **Only Kiri was tested**; native Linux Docker and Kiri compose support are

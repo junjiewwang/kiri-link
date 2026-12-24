@@ -13,6 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/junjiewwang/kiri-link/docker/capture"
 )
 
 const (
@@ -661,5 +663,58 @@ func TestNewNetstackSaysEchoIsOffOnlyWhenItIs(t *testing.T) {
 	}
 	if !relayed && why != ErrNoEchoSocket.Error() {
 		t.Errorf("echo off: %q, want %q", why, ErrNoEchoSocket)
+	}
+}
+
+// The capture ring is installed at the netstack's two edges: everything that
+// comes in from the tunnel, everything that leaves for it (stack-generated,
+// through the link, or relayed echoes that bypass the link). Disabled, it costs
+// one atomic load per packet and must record nothing.
+func TestNetstackCaptureMirrorsBothEdges(t *testing.T) {
+	var ring capture.Ring
+	ring.SetEnabled(true)
+	s := startNetstack(t, func(cfg *NetstackConfig) { cfg.Capture = &ring })
+
+	// A ping to the stack's own address: the stack answers through its link.
+	s.in <- echoRequestPacket(hostAddr, own, 0x1234, 0, "self", 0)
+	s.collect(t, "echo reply from the tunnel address", isICMP)
+
+	// A ping to an allowed container: the echo relay writes straight to out.
+	s.in <- echoRequestPacket(hostAddr, ctrAddr, 0xb504, 4, "is anyone there", 0)
+	sent := waitSent(t, s.echo, 1)
+	s.echo.recvFrom <- fakeEchoRecv{icmpMessage(icmpEchoReply, 0, echoRelayID,
+		binary.BigEndian.Uint16(sent.msg[6:8]), []byte("is anyone there")), ctrAddr}
+	s.collect(t, "echo reply", isICMP)
+
+	waitFor(t, "four capture events", func() bool {
+		_, latest := ring.Snapshot(0, 0)
+		return latest == 4
+	})
+	events, _ := ring.Snapshot(0, 0)
+	want := []string{
+		capture.DirUDPToVM, capture.DirVMToUDP,
+		capture.DirUDPToVM, capture.DirVMToUDP,
+	}
+	for i, e := range events {
+		if e.Seq != uint64(i+1) || e.Direction != want[i] || e.Protocol != "ICMP" {
+			t.Fatalf("event %d: %+v, want direction %s", i, e, want[i])
+		}
+	}
+	if events[0].Src != hostAddr.String() || events[0].Dst != own.String() {
+		t.Fatalf("inbound meta has the wrong endpoints: %+v", events[0])
+	}
+	if len(ring.PCAP()) <= 24+16*4 {
+		t.Fatal("the pcap export has no records")
+	}
+}
+
+func TestNetstackCaptureDisabledRecordsNothing(t *testing.T) {
+	var ring capture.Ring
+	s := startNetstack(t, func(cfg *NetstackConfig) { cfg.Capture = &ring })
+	s.in <- echoRequestPacket(hostAddr, own, 0x1234, 0, "self", 0)
+	s.collect(t, "echo reply from the tunnel address", isICMP)
+	events, latest := ring.Snapshot(0, 0)
+	if len(events) != 0 || latest != 0 {
+		t.Fatalf("disabled ring recorded %d events, latest=%d", len(events), latest)
 	}
 }

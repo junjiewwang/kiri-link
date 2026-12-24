@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/junjiewwang/kiri-link/docker/capture"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -258,15 +259,19 @@ func (t *mcpTools) listContainers(ctx context.Context, _ *mcp.CallToolRequest, i
 type captureIn struct {
 	Since uint64 `json:"since,omitempty" jsonschema:"只返回序号大于 since 的事件，用于增量读取"`
 	Limit int    `json:"limit,omitempty" jsonschema:"最多返回多少条；默认 50，上限 2000"`
+	// IncludeAPI also returns the marked packets of the connector's own API
+	// crossing the tunnel; they are left out unless asked for.
+	IncludeAPI bool   `json:"include_api,omitempty" jsonschema:"是否包含连接器自身接口经过隧道的流量（事件带 api=true）；默认不包含"`
+	Source     string `json:"source,omitempty" jsonschema:"观测点：host（默认，宿主 TUN）或 vm（VM netstack 的隧道两端，需要新版本 VM 镜像）"`
 }
 
 type captureOut struct {
-	Enabled  bool         `json:"enabled" jsonschema:"抓包开关是否开启；由本地配置的 capture on 决定，没有写接口"`
-	Latest   uint64       `json:"latest" jsonschema:"当前最新事件序号，可作为下次的 since"`
-	Capacity int          `json:"capacity" jsonschema:"内存环形缓冲的容量"`
-	Snaplen  int          `json:"snaplen" jsonschema:"每个包保留的头部字节上限；不含应用载荷"`
-	Packets  []packetMeta `json:"packets" jsonschema:"包头事件，最旧在前"`
-	Hint     string       `json:"hint,omitempty" jsonschema:"未开启时的提示"`
+	Enabled  bool           `json:"enabled" jsonschema:"抓包开关是否开启；由本地配置的 capture on 决定，没有写接口"`
+	Latest   uint64         `json:"latest" jsonschema:"当前最新事件序号，可作为下次的 since"`
+	Capacity int            `json:"capacity" jsonschema:"内存环形缓冲的容量"`
+	Snaplen  int            `json:"snaplen" jsonschema:"每个包在内存环和 pcap 导出里保留的最大字节数（隧道 MTU）；本接口的事件只有包头，不含应用数据"`
+	Packets  []capture.Meta `json:"packets" jsonschema:"包头事件，最旧在前；不含连接器自身接口的流量，除非传 include_api"`
+	Hint     string         `json:"hint,omitempty" jsonschema:"未开启或不支持时的提示"`
 }
 
 func (t *mcpTools) listCapturedPackets(ctx context.Context, _ *mcp.CallToolRequest, in captureIn) (*mcp.CallToolResult, captureOut, error) {
@@ -275,15 +280,35 @@ func (t *mcpTools) listCapturedPackets(ctx context.Context, _ *mcp.CallToolReque
 	if limit <= 0 {
 		limit = 50
 	}
-	if limit > captureCapacity {
-		limit = captureCapacity
+	if limit > capture.Capacity {
+		limit = capture.Capacity
 	}
-	path := fmt.Sprintf("/api/capture?since=%d&limit=%d", in.Since, limit)
+	base, export := "/api/capture", "/api/capture/export"
+	switch in.Source {
+	case "", "host":
+	case "vm":
+		base, export = "/api/vm/capture", "/api/vm/capture/export"
+	default:
+		return nil, out, fmt.Errorf("source 只能是 host 或 vm，收到 %q", in.Source)
+	}
+	path := fmt.Sprintf("%s?since=%d&limit=%d", base, in.Since, limit)
 	if err := t.d.get(ctx, path, &out); err != nil {
+		if in.Source == "vm" {
+			out.Hint = "VM 端抓包 API 不可达：请部署包含该功能的新版本 kiri-link-vm 镜像"
+		}
 		return nil, out, err
 	}
+	if !in.IncludeAPI {
+		kept := out.Packets[:0]
+		for _, p := range out.Packets {
+			if !p.API {
+				kept = append(kept, p)
+			}
+		}
+		out.Packets = kept
+	}
 	if !out.Enabled {
-		out.Hint = "抓包默认关闭：在 kiri-link.conf 加 capture on 并重启服务；导出用 GET /api/capture/export"
+		out.Hint = fmt.Sprintf("抓包默认关闭：在 kiri-link.conf 加 capture on，或在 dashboard 配置页启用抓包功能（热重读，无需重启），再到抓包页点开始抓包；导出用 GET %s", export)
 	}
 	return nil, out, nil
 }

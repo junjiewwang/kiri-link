@@ -155,7 +155,11 @@ export function renderConfig() {
     `<div class="row" style="margin-top:12px">` +
     `<select data-field="cfgLogLevel">${['DEBUG', 'INFO', 'WARNING', 'ERROR'].map(v =>
       `<option value="${v}"${v === (ui.forms.cfgLogLevel ?? basic.loglevel ?? 'INFO') ? ' selected' : ''}>${v}</option>`).join('')}</select>` +
-    `<button class="btn" data-act="save-basic">保存</button></div>`;
+    `<button class="btn" data-act="save-basic">保存</button></div>` +
+    `<div class="field" style="margin-top:12px"><label>抓包功能（默认关闭）</label>` +
+    `<div class="row"><span class="hint">${basic.capture ? '已启用：导航出现「抓包」页，可在那里开始/停止抓包' : '未启用：抓包页不显示，也不会采集任何包'}</span>` +
+    `<button class="btn${basic.capture ? '' : ' primary'}" data-act="capture-feature" data-on="${!basic.capture}">${basic.capture ? '停用抓包功能' : '启用抓包功能'}</button></div>` +
+    `<div class="hint" style="margin-top:8px">停用会同时停止正在进行的抓包；导出 pcap 保存完整数据包（含应用内容），请妥善保管。</div></div>`;
 
   const dns = ui.dns || {};
   const dnsStatus = dns.enabled
@@ -336,16 +340,31 @@ function containerHint(data, dns) {
   return '当前没有运行中的容器';
 }
 
-// The capture view is a live table with its own fast poll (capture.js).
+// The capture view: a tcpdump-like scope built from quick fields, a session
+// start/stop, and a live table with its own fast poll (capture.js).
 export function renderCapture() {
   return `<div class="panel capture-panel">` +
     `<div class="panel-head"><span class="panel-title">抓包</span>` +
     `<span class="panel-note" id="captureState" aria-live="polite">--</span></div>` +
     `<div class="capture-tools">` +
+    `<label>接口 <select id="capTarget" aria-label="抓包接口（观测点）">` +
+    `<option value="both">全部（宿主 + VM）</option><option value="host">宿主 TUN</option>` +
+    `<option value="vm">VM netstack</option></select></label>` +
+    `<label>源 IP <input id="capSrc" class="cap-field" placeholder="172.17.0.5"></label>` +
+    `<label>源端口 <input id="capSrcPort" class="cap-field" inputmode="numeric" placeholder="8080"></label>` +
+    `<label>目的 IP <input id="capDst" class="cap-field" placeholder="172.17.0.5"></label>` +
+    `<label>目的端口 <input id="capDstPort" class="cap-field" inputmode="numeric" placeholder="8080"></label>` +
+    `<label>表达式 <input id="capExpr" class="cap-expr" placeholder="留空表示全部" aria-label="抓包表达式"></label>` +
+    `<button class="btn primary" id="captureRun" type="button">开始抓包</button>` +
+    `</div>` +
+    `<div class="capture-tools">` +
+    `<label>查看 <select id="captureSource" aria-label="抓包事件观测点">` +
+    `<option value="host">宿主 TUN</option><option value="vm">VM netstack</option></select></label>` +
     `<label>过滤 <input id="captureFilter" type="search" placeholder="IP / 端口 / 协议" aria-label="过滤抓包事件"></label>` +
+    `<label><input type="checkbox" id="captureOwn"> 显示连接器自身接口流量</label>` +
     `<button class="btn" id="capturePause" type="button" aria-pressed="false">暂停</button>` +
-    `<a class="btn" href="/api/capture/export" download="kiri-link.pcap">导出 pcap</a>` +
-    `<span class="hint">默认关闭：在 kiri-link.conf 加 capture on 并重启服务；仅保留 96 字节包头，不含载荷。</span>` +
+    `<a class="btn" id="captureExport" href="/api/capture/export" download="kiri-link.pcap">导出 pcap</a>` +
+    `<span class="hint">快捷条件会拼成 tcpdump 风格表达式，也可直接编辑；运行中不可改范围，停止后可改。支持 ip / tcp / udp / icmp / proto / host / net / port / src / dst / and / or / not / 括号。导出的 pcap 保存完整数据包（含应用内容）。</span>` +
     `</div>` +
     `<table class="capture-table"><thead><tr>` +
     `<th>序号</th><th>时间</th><th>方向</th><th>协议</th><th>源 → 目的</th><th>长度</th>` +

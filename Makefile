@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help check check-host vet-vm test-vm-all test-vm-deterministic test-vm-wire \
+.PHONY: help check check-host check-capture check-modules vet-vm test-vm-all test-vm-deterministic test-vm-wire \
 	check-frontend check-scripts check-docs cross-host cross-vm diff-check
 
 help: ## List the checks; `make check` runs the local full suite.
@@ -10,6 +10,16 @@ help: ## List the checks; `make check` runs the local full suite.
 
 check-host: ## vet + race tests of the desktop module
 	cd desktop && go vet ./... && go test -race -count=1 ./...
+
+check-capture: ## vet + race tests of the shared capture module
+	cd docker/capture && go vet ./... && go test -race -count=1 ./...
+
+check-modules: ## module-mode builds, as in the VM image's ./docker context
+	@# `go work sync` drops local `require`s; without this check the Docker
+	@# image build (which has no go.work) is the first thing to notice.
+	cd docker/capture && GOWORK=off go build ./...
+	cd docker && GOWORK=off go build ./...
+	cd desktop && GOWORK=off CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o /tmp/kiri-link-modules .
 
 vet-vm: ## vet the VM module
 	cd docker && go vet ./...
@@ -43,4 +53,4 @@ diff-check: ## whitespace errors in the working tree
 	git diff --check
 
 # The one entry point for local work: everything CI checks, plus the diff.
-check: check-host vet-vm test-vm-all check-frontend check-scripts check-docs cross-host cross-vm diff-check ## Local full suite: every CI check plus git diff --check
+check: check-host check-capture check-modules vet-vm test-vm-all check-frontend check-scripts check-docs cross-host cross-vm diff-check ## Local full suite: every CI check plus git diff --check

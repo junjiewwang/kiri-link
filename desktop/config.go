@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/ioutil"
@@ -43,7 +44,9 @@ func loadConfig(iface *water.Interface, init bool) *water.Interface {
 	defer fi.Close()
 	// Each read says all the config: a line taken out turns what it set off.
 	containerDNS, containerDNSPort = "", defaultContainerDNSPort
-	captureOn.Store(false)
+	// Capture is switched once the whole file is read: turning it on clears
+	// the ring, which a re-read of an unchanged file must not do.
+	captureWanted := false
 	re := regexp.MustCompile(`^\s*(\w+\S+)(?:\s+(.*))?$`)
 	news := make(map[string]bool)
 	iptables1 := make(map[string]bool)
@@ -66,7 +69,7 @@ func loadConfig(iface *water.Interface, init bool) *water.Interface {
 					}
 				}
 			case "capture":
-				captureOn.Store(val == "on" || val == "true" || val == "1")
+				captureWanted = val == "on" || val == "true" || val == "1"
 			case "route":
 				vals := strings.Split(val, " ")
 				if len(vals) > 1 {
@@ -167,6 +170,12 @@ func loadConfig(iface *water.Interface, init bool) *water.Interface {
 			iptables1[key] = false
 		}
 	}
+	captureFeature.Store(captureWanted)
+	if !captureWanted {
+		stopCaptureSession() // disabling the feature stops a running capture
+	}
+	applyCaptureSession()
+	markOwnAPI()
 	containerDNSRuntime.noteConfig(containerDNS, containerDNSPort)
 	forgetDiscovered() // the config having changed is what dates a discovery
 	news = nil
@@ -281,7 +290,7 @@ func parseConfigToJSON() (*ConfigJSON, error) {
 			Host:       host,
 			LogLevel:   logLevel,
 			VmHTTPPort: vmHTTPPort,
-			Capture:    captureOn.Load(),
+			Capture:    captureFeature.Load(),
 		},
 		ContainerDNS:     containerDNS,
 		ContainerDNSPort: containerDNSPort,
@@ -416,6 +425,10 @@ func addConfigLine(line string) error {
 	return nil
 }
 
+// errConfigLineNotFound is removeConfigLine's answer when nothing matched:
+// a removal expects the line, a switch being turned off does not.
+var errConfigLineNotFound = errors.New("未找到匹配的配置行")
+
 // removeConfigLine 从配置文件中精确删除匹配的行（先备份）
 // matcher 函数接收去除注释和空行后的 "key value" 部分，返回 true 表示该行需要删除
 func removeConfigLine(matcher func(key, value string) bool) error {
@@ -448,7 +461,7 @@ func removeConfigLine(matcher func(key, value string) bool) error {
 	}
 
 	if !removed {
-		return fmt.Errorf("未找到匹配的配置行")
+		return errConfigLineNotFound
 	}
 
 	// 清理末尾多余空行

@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/junjiewwang/kiri-link/docker/capture"
 	"gvisor.dev/gvisor/pkg/buffer"
 	"gvisor.dev/gvisor/pkg/tcpip"
 	"gvisor.dev/gvisor/pkg/tcpip/adapters/gonet"
@@ -59,6 +60,9 @@ type NetstackConfig struct {
 	// Echo relays pings; the default is this process's ICMP socket. Echo is
 	// off where none can be had, and then pings to containers go unanswered.
 	Echo EchoSocket
+	// Capture mirrors the two edges of the tunnel, when the opt-in ring is
+	// installed. Nil is the normal, unobserved data plane.
+	Capture *capture.Ring
 }
 
 // Netstack is the user-space data plane: a gVisor network stack whose link is
@@ -79,6 +83,7 @@ type Netstack struct {
 
 	stats   Stats
 	traffic Traffic
+	capture *capture.Ring
 }
 
 const (
@@ -167,7 +172,7 @@ func NewNetstack(cfg NetstackConfig) (*Netstack, error) {
 	}
 	s.SetRouteTable([]tcpip.Route{{Destination: subnetOf(cfg.Prefix), NIC: 1}})
 
-	n := &Netstack{cfg: cfg, stack: s, endpoint: endpoint, dest: dest, dialer: cfg.Dialer}
+	n := &Netstack{cfg: cfg, stack: s, endpoint: endpoint, dest: dest, dialer: cfg.Dialer, capture: cfg.Capture}
 	for _, port := range cfg.LocalPorts {
 		// A SYN to the stack's own address is answered by the stack, and
 		// only an endpoint of its own keeps it from being reset: hence a
@@ -293,6 +298,11 @@ func (n *Netstack) Run(ctx context.Context, in <-chan []byte, out chan<- []byte)
 		case pkt := <-in:
 			n.stats.In.Add(1)
 			n.stats.InBytes.Add(uint64(len(pkt)))
+			// Mirror before the stack's checks: a packet the stack drops was
+			// still seen at this edge. Note's disabled path is one atomic load.
+			if n.capture != nil {
+				n.capture.Note(pkt, len(pkt), capture.DirUDPToVM)
+			}
 			n.handle(ctx, pkt, out)
 		}
 	}
@@ -342,6 +352,11 @@ func (n *Netstack) relayEcho(ctx context.Context, request []byte, out chan<- []b
 			n.stats.Dropped.Add(1) // sent, but not answered: never falsely answered
 			return
 		}
+		// Relayed echoes bypass the stack's link: mirror them here too, so
+		// the ring really is every packet that leaves for the tunnel.
+		if n.capture != nil {
+			n.capture.Note(reply, len(reply), capture.DirVMToUDP)
+		}
 		if out <- reply; ok {
 			n.stats.EchoRelayed.Add(1)
 		}
@@ -357,6 +372,9 @@ func (n *Netstack) drain(ctx context.Context, out chan<- []byte) {
 		}
 		b := pkt.ToView().AsSlice()
 		pkt.DecRef()
+		if n.capture != nil {
+			n.capture.Note(b, len(b), capture.DirVMToUDP)
+		}
 		select {
 		case <-ctx.Done():
 			return

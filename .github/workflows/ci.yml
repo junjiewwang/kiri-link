@@ -27,6 +27,10 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.25'
+      - name: vet and test (shared capture)
+        run: make check-capture
+      - name: module-mode builds (the VM image's context)
+        run: make check-modules
       - name: vet (vm)
         run: make vet-vm
       - name: test (vm, deterministic packages)

@@ -13,6 +13,12 @@ const TAB_VIEWS = { routes: renderRoutes, config: renderConfig, containers: rend
 
 export const TAB_IDS = Object.keys(TAB_VIEWS);
 
+// The capture tab is a feature, not a view that is always there: the config's
+// `capture on` line decides whether it is offered at all.
+export function visibleTabs() {
+  return TAB_IDS.filter(id => id !== 'capture' || !!ui.config?.basic?.capture);
+}
+
 // Backend builds some lists from maps, so their order changes between polls
 // without anything actually changing.
 function sorted(list, by) { return [...(list || [])].map(by).sort(); }
@@ -22,6 +28,7 @@ export function shape() {
   const dp = ui.dataplane || {}, gw = dp.gateway || {};
   return {
     tab: ui.tab,
+    capture: !!ui.config?.basic?.capture,
     dp: dp.dataplane,
     off: dp.echo_relay_off || '',
     prefixes: sorted(dp.destinations, String),

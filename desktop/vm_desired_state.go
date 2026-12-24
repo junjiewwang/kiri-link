@@ -33,8 +33,12 @@ type DesiredIptablesPair struct {
 type DesiredNetworkState struct {
 	Routes        []DesiredRoute        `json:"routes"`
 	IptablesPairs []DesiredIptablesPair `json:"iptables_pairs"`
-	GeneratedAt   string                `json:"generated_at"`
-	Source        string                `json:"source,omitempty"`
+	Capture       bool                  `json:"capture,omitempty"`
+	// CaptureFilter is the same tcpdump-like expression as the host ring.
+	// Older VM images ignore it and capture everything.
+	CaptureFilter string `json:"capture_filter,omitempty"`
+	GeneratedAt   string `json:"generated_at"`
+	Source        string `json:"source,omitempty"`
 }
 
 func normalizeCIDRString(raw string) string {
@@ -127,6 +131,7 @@ func buildDesiredNetworkState() (*DesiredNetworkState, error) {
 		return !state.IptablesPairs[i].Connect && state.IptablesPairs[j].Connect
 	})
 
+	state.Capture, state.CaptureFilter = captureDesired()
 	return state, nil
 }
 
@@ -182,7 +187,7 @@ func syncDesiredState(reason string) error {
 	}
 
 	lastDesiredStateSyncTime = time.Now()
-	logger.Infof("[DESIRED-STATE] 已同步到 VM: reason=%s routes=%d pairs=%d", reason, len(state.Routes), len(state.IptablesPairs))
+	logger.Infof("[DESIRED-STATE] 已同步到 VM: reason=%s routes=%d pairs=%d capture=%t filter=%q", reason, len(state.Routes), len(state.IptablesPairs), state.Capture, state.CaptureFilter)
 	return nil
 }
 

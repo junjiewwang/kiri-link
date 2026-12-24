@@ -38,11 +38,26 @@
   关闭页面、多浏览器都看同一份；`deploy-kiri.sh` 替换容器会清空这份文件。
 - **抓包（默认关闭）**：`capture on` 后，宿主 TUN 的读写循环把每个 IPv4 包
   头解析为事件（方向、协议、五元组、长度、TTL、分片偏移），存入 2000 条的
-  内存环形缓冲；只保留最多 96 字节的头部副本，不含应用载荷。
+  内存环形缓冲，每个包最多保存 1400 字节（隧道 MTU，一环约 2.8 MB）。
   `/api/capture` 支持 `since`/`limit` 增量读取，`/api/capture/export`
-  导出经典 pcap（LINKTYPE_RAW，`incl_len` 截断、`orig_len` 为真实长度）。
-  开关由本地配置行决定，不提供写 API；关闭时采集点只有一次原子读。
-  IPv4 头解析抽成 `parsePacketMeta` 由 DEBUG 日志与抓包共用。
+  导出经典 pcap（LINKTYPE_RAW），保存完整数据包（含应用内容），超过 1400
+  字节的包才截断（`orig_len` 为真实长度）。接口返回的只有包头。
+  `capture on` 是功能开关（配置页可改，关闭时抓包页隐藏并停止进行中的抓包）；
+  抓包页的「开始/停止抓包」是会话级的 `PUT /api/capture/state`，重启服务后
+  不自动恢复。抓包范围用 tcpdump 风格表达式：可填接口、源/目的 IP 与端口
+  由页面拼接，也可直接编辑；支持 ip/tcp/udp/icmp/proto/host/net/port、
+  src/dst、and/or/not 与括号，两端用共享解析器编译后再采集，运行中不可改范围。
+  由关到开时环清空，不会混入上一次的事件。关闭时采集点只有一次原子读。
+  环形缓冲、IPv4 头解析、pcap 与只读 handler 都在共享模块 `docker/capture`，
+  宿主与 VM 各只有一个实现，DEBUG 日志也复用其解析。
+  `capture on` 经期望状态（`capture` 字段）同步到 VM，VM netstack 的隧道入口
+  (`UDP->NETSTACK`) 与出口 (`NETSTACK->UDP`，含中继 echo) 镜像到同样的 2000 条环，
+  暴露 `/api/capture` 与 `/api/capture/export`；宿主代理为 `/api/vm/capture*`。
+  dashboard 抓包页可开启/关闭抓包、切换「宿主 TUN / VM netstack」，时间按本地
+  时区显示，接口不可达时有提示；仪表盘查询 VM 接口产生的流量带 `api` 标记，
+  页面默认隐藏（可勾选显示），MCP 默认也不返回（`include_api=true` 才返回），
+  pcap 中仍然保留；MCP 用 `source=host|vm`；
+  方向两两对应，用来定位隧道丢包。桥接网关的容器间流量与容器侧会话仍不在内。
 - **MCP**：`kiri-link mcp -port 2521` 暴露 12 个 stdio 工具，供 IDE/Agent
   查询与写入；写入路径与 dashboard 共用同一套校验。
 - **部署**：`deploy/deploy-kiri.sh` 一条命令构建并替换 VM 容器，健康检查失败自动回滚；

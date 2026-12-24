@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"net/url"
 	"os/exec"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -119,6 +121,7 @@ func startDashboard() {
 		// Config API 端点
 		mux.HandleFunc("/api/config", handleAPIConfig)
 		mux.HandleFunc("/api/config/raw", handleAPIConfigRaw)
+		mux.HandleFunc("/api/config/basic", handleAPIConfigBasic)
 		mux.HandleFunc("/api/config/route", handleAPIConfigRoute)
 		mux.HandleFunc("/api/config/iptables", handleAPIConfigIptables)
 		mux.HandleFunc("/api/config/discover", handleAPIConfigDiscover)
@@ -127,6 +130,7 @@ func startDashboard() {
 		mux.HandleFunc("/api/container-dns/status", handleAPIContainerDNSStatus)
 		mux.HandleFunc("/api/subnets", handleAPISubnets)
 		mux.HandleFunc("/api/capture", handleAPICapture)
+		mux.HandleFunc("/api/capture/state", handleAPICaptureState)
 		mux.HandleFunc("/api/capture/export", handleAPICaptureExport)
 
 		// 前端静态资源（编译期内嵌）
@@ -773,7 +777,20 @@ func handleAPIConfigIptables(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// handleAPIConfigBasic 更新基础配置（loglevel 等可热加载项）
+// setConfigSwitch rewrites a boolean config line: on writes "<key> on" in
+// place of the key's lines, off removes them. The file watch reloads the
+// config, which is what applies the value.
+func setConfigSwitch(key string, on bool) error {
+	if err := removeConfigLine(func(k, _ string) bool { return k == key }); err != nil && !errors.Is(err, errConfigLineNotFound) {
+		return err
+	}
+	if !on {
+		return nil
+	}
+	return addConfigLine(key + " on")
+}
+
+// handleAPIConfigBasic 更新基础配置（loglevel、capture 等可热加载项）
 func handleAPIConfigBasic(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "PUT" {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -781,6 +798,10 @@ func handleAPIConfigBasic(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		LogLevel *string `json:"loglevel"`
+		// Capture is the `capture on` line: it mirrors packets on the host
+		// and, through the desired state, on the VM. The ring keeps whole
+		// packets for the pcap export, so this is the user's call to make.
+		Capture *bool `json:"capture"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, map[string]interface{}{"ok": false, "message": "无效的请求体"})
@@ -801,6 +822,13 @@ func handleAPIConfigBasic(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		changes = append(changes, "loglevel="+*req.LogLevel)
+	}
+	if req.Capture != nil {
+		if err := setConfigSwitch("capture", *req.Capture); err != nil {
+			writeJSON(w, map[string]interface{}{"ok": false, "message": err.Error()})
+			return
+		}
+		changes = append(changes, "capture="+strconv.FormatBool(*req.Capture))
 	}
 
 	writeJSON(w, map[string]interface{}{

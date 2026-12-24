@@ -19,7 +19,7 @@ export const api = {
   saveRaw: content => request('PUT', '/api/config/raw', { content }),
   route: (method, network, expose) => request(method, '/api/config/route', { network, expose }),
   iptables: (method, subnet_a, subnet_b) => request(method, '/api/config/iptables', { subnet_a, subnet_b }),
-  basic: loglevel => request('PUT', '/api/config/basic', { loglevel }),
+  basic: fields => request('PUT', '/api/config/basic', fields),
   discover: () => request('GET', '/api/config/discover'),
   containerDNS: (suffix, port) => request('PUT', '/api/config/container-dns', { suffix, port }),
   containers: () => request('GET', '/api/containers'),
@@ -32,4 +32,6 @@ export const api = {
   reconcileStatus: () => request('GET', '/api/vm/reconcile/status'),
   gatewayReprobe: (from, to) => request('POST', '/api/vm/dataplane/gateway/reprobe', from ? { from, to } : undefined),
   capture: (since, limit) => request('GET', `/api/capture?since=${since || 0}&limit=${limit || 2000}`),
+  vmCapture: (since, limit) => request('GET', `/api/vm/capture?since=${since || 0}&limit=${limit || 2000}`),
+  captureState: (state) => state === undefined ? request('GET', '/api/capture/state') : request('PUT', '/api/capture/state', state),
 };

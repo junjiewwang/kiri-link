@@ -114,6 +114,7 @@ body::before {
   text-align: left; padding: 10px 12px; border: 0; border-left: 2px solid transparent;
   background: transparent; color: var(--text-dim); font: inherit; cursor: pointer;
 }
+.nav-btn[hidden] { display: none; }
 .nav-btn:hover { background: var(--surface-hover); color: var(--text); }
 .nav-btn.active { border-left-color: var(--signal); background: var(--surface); color: var(--text); }
 .nav-no { grid-row: 1 / 3; font-family: var(--mono); font-size: 11px; color: var(--text-faint); padding-top: 3px; }
@@ -515,10 +516,15 @@ table.pair-table thead th { position: sticky; top: 0; z-index: 1; background: va
   margin-bottom: 14px; font-family: var(--mono); font-size: 11px;
 }
 .capture-tools label { display: flex; align-items: center; gap: 8px; color: var(--text-dim); }
-.capture-tools input {
+.capture-tools input, .capture-tools select {
   background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm);
   color: var(--text); padding: 6px 10px; font: inherit; min-width: 180px;
 }
+.capture-tools select { min-width: 120px; }
+.capture-tools input[type="checkbox"] { min-width: 0; }
+.capture-tools button:disabled { opacity: 0.6; cursor: default; }
+.capture-tools input.cap-field { min-width: 96px; }
+.capture-tools input.cap-expr { min-width: 300px; }
 .capture-tools .hint { color: var(--text-faint); }
 .capture-table { font-family: var(--mono); font-size: 11px; }
 .capture-table td { white-space: nowrap; }

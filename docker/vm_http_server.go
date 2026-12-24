@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/junjiewwang/kiri-link/docker/capture"
 	"github.com/junjiewwang/kiri-link/docker/internal/dataplane"
 	"github.com/junjiewwang/kiri-link/docker/internal/dockerapi"
 	"io"
@@ -51,6 +52,8 @@ type VMHTTPServer struct {
 	network NetworkInfoProvider
 	// history samples the cumulative counters into the container's writable layer.
 	history *History
+	// capture is the opt-in packet ring of the tunnel netstack.
+	capture *capture.Ring
 }
 
 // NewVMHTTPServer creates the VM API server.
@@ -104,6 +107,12 @@ func NewVMHTTPServer(reconciler *AutoReconciler, localIP string, port int, dataP
 	}
 }
 
+// SetCapture installs the opt-in packet ring. Without one the capture API
+// says so, rather than reporting an empty ring that looks like "no traffic".
+func (s *VMHTTPServer) SetCapture(ring *capture.Ring) {
+	s.capture = ring
+}
+
 func firstNetworkLister(networks []NetworkLister) NetworkLister {
 	if len(networks) > 0 {
 		return networks[0]
@@ -123,6 +132,8 @@ func (s *VMHTTPServer) Start() error {
 	mux.HandleFunc("/api/dataplane/status", s.handleDataplaneStatus)
 	mux.HandleFunc("/api/dataplane/history", s.handleDataplaneHistory)
 	mux.HandleFunc("/api/dataplane/gateway/reprobe", s.handleGatewayReprobe)
+	mux.HandleFunc("/api/capture", s.handleCapture)
+	mux.HandleFunc("/api/capture/export", s.handleCaptureExport)
 
 	listenAddr := fmt.Sprintf("%s:%d", s.localIP, s.port)
 	s.server = &http.Server{
@@ -227,6 +238,25 @@ func (s *VMHTTPServer) handleDataplaneHistory(w http.ResponseWriter, r *http.Req
 		return
 	}
 	s.writeJSON(w, http.StatusOK, s.history.View())
+}
+
+// handleCapture GET /api/capture: the state and header events of the
+// tunnel netstack's two edges. Read-only: the switch is a desired-state line.
+func (s *VMHTTPServer) handleCapture(w http.ResponseWriter, r *http.Request) {
+	if s.capture == nil {
+		s.writeError(w, http.StatusNotFound, "该数据面没有抓包环")
+		return
+	}
+	s.capture.Handle(w, r)
+}
+
+// handleCaptureExport GET /api/capture/export: a classic pcap of that ring.
+func (s *VMHTTPServer) handleCaptureExport(w http.ResponseWriter, r *http.Request) {
+	if s.capture == nil {
+		s.writeError(w, http.StatusNotFound, "该数据面没有抓包环")
+		return
+	}
+	s.capture.HandleExport(w, r)
 }
 
 // handleGatewayReprobe POST /api/dataplane/gateway/reprobe

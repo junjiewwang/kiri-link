@@ -16,7 +16,7 @@ boundary. MCP uses the same host API.
 | `iptables <A>+<B>` / `iptables <A>-<B>` | connect / disconnect a pair of subnets |
 | `container-dns docker` | suffix for `<name>.docker` |
 | `container-dns-port 53534` | resolver port |
-| `capture on` | enable header-only packet capture on the host TUN; off when the line is absent (config is re-read as a whole, so removing it turns capture off) |
+| `capture on` | enable the capture feature (dashboard shows the capture tab); off when the line is absent. `PUT /api/config/basic` with `{"capture": true|false}` writes or removes this line; disabling it also stops a running session |
 
 Unknown lines are logged as a warning and ignored, so an old config does not
 prevent startup.
@@ -29,13 +29,19 @@ PUT `/api/desired-state` (host side proxies to `/api/vm/desired-state`):
 {
   "routes": [{"network": "172.17.0.0/16", "expose": false}],
   "iptables_pairs": [{"subnet_a": "172.17.0.0/16", "subnet_b": "172.18.0.0/16", "connect": true}],
+  "capture": true,
+  "capture_filter": "tcp and not port 2522",
   "generated_at": "2026-12-11T19:49:43+08:00",
   "source": "desktop-config"
 }
 ```
 
-Types live on both sides (`desktop/vm_desired_state.go`,
-`docker/auto_reconciler.go`); the pair is canonicalized to one CIDR order.
+`capture` is the effective switch for the VM's ring (feature enabled AND a
+session running AND the VM among its targets); `capture_filter` is the same
+tcpdump-like expression the host ring uses, compiled with the shared parser.
+Older VM images ignore `capture_filter` and capture everything. Types live on
+both sides (`desktop/vm_desired_state.go`, `docker/auto_reconciler.go`); the
+pair is canonicalized to one CIDR order.
 `GET /api/reconcile/status` returns `{control_plane_mode, desired,
 last_reconcile, last_error, unresolved}`.
 
@@ -51,10 +57,11 @@ last_reconcile, last_error, unresolved}`.
 | GET | `/api/subnets`, `/api/config/discover` | candidate subnets |
 | GET | `/api/containers`, `/api/container-dns/status` | names and resolver |
 | PUT | `/api/config/container-dns` | set/clear the suffix |
-| PUT | `/api/config/basic` | hot-reload `loglevel` |
-| GET | `/api/capture` | capture state and header-only packet events: `{enabled, latest, capacity, snaplen, packets[]}`; `since=<seq>` and `limit=<n>` are optional |
-| GET | `/api/capture/export` | classic pcap of the in-memory ring (LINKTYPE_RAW, `incl_len` truncated to `snaplen=96`, `orig_len` is the real length); no payload is stored |
-| GET | `/api/vm/*` | reverse proxy to the VM API |
+| PUT | `/api/config/basic` | hot-reload `loglevel`; `capture: true|false` writes or removes the `capture on` line |
+| GET | `/api/capture` | capture state and packet header events (no packet bytes): `{enabled, latest, capacity, snaplen, packets[]}`; an event with `api: true` is the connector's own API crossing the tunnel (the host reading the VM), recorded like any other, and the dashboard hides these unless asked; `since=<seq>` and `limit=<n>` are optional |
+| GET | `/api/capture/export` | classic pcap of the in-memory ring (LINKTYPE_RAW) holding whole packets, so application data is in the file: `incl_len` is the packet up to `snaplen=1400` (the tunnel MTU), `orig_len` the real length |
+| GET/PUT | `/api/capture/state` | session-scoped start/stop and scope. GET: `{feature, running, target, filter, enabled, examples}`; PUT `{"running":true,"target":"host"|"vm"|"both","filter":"<expression>"}` starts with that scope (refused if the feature is off, or if the scope changes while running); `{"running":false}` stops. Session state is in memory only: a service restart stops collecting. Filter grammar: `ip tcp udp icmp proto N host IP net CIDR port N src dst and or not ( )`, max 256 bytes |
+| GET | `/api/vm/*` | reverse proxy to the VM API; `/api/vm/capture` and `/api/vm/capture/export` reach the VM's endpoints below |
 
 ## VM API
 
@@ -68,6 +75,12 @@ last_reconcile, last_error, unresolved}`.
 | GET | `/api/reconcile/status` | last reconcile result |
 | GET | `/api/docker/containers` | container inventory from the Docker socket |
 | GET | `/api/docker/subnets` | discovered bridge subnets from the Docker socket (with `active`: a host interface has an address in the CIDR); `ok=false` + `message` when discovery fails, `subnets: []` when empty |
+| GET | `/api/capture` | VM netstack's opt-in ring, same shape as the host's: `{enabled, latest, capacity, snaplen, packets[]}` with `since`/`limit`; directions are `UDP->NETSTACK` / `NETSTACK->UDP` (the host's `TUN->UDP` / `UDP->TUN` line up with them); 404 on an image without the ring |
+| GET | `/api/capture/export` | classic pcap of that ring, same format as the host's |
+
+Neither capture endpoint has a write method; the switch comes only from the
+desired state. An older VM image has no such routes, so the host's proxy
+answers 404/502 and the dashboard says the VM capture is unavailable.
 
 ## MCP
 
@@ -76,7 +89,9 @@ carries only protocol frames. 12 tools: `get_status`, `list_routes`,
 `list_subnets`, `list_containers`, `check_connectivity`, `allow_route`,
 `remove_route`, `connect_subnets`, `remove_subnet_pair`,
 `reprobe_subnet_pair`, `set_container_dns`, `list_captured_packets`
-(`since`/`limit`, read-only). Removals require `confirm: true`;
+(`since`/`limit`, `source=host` (default) or `source=vm` via `/api/vm/*`,
+`include_api=true` to also return the marked packets of the connector's own
+API, read-only). Removals require `confirm: true`;
 write tools accept `wait_sec` (default 15 s). IDE config example:
 
 ```json

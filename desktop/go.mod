@@ -4,11 +4,14 @@ go 1.25.0
 
 require (
 	github.com/fsnotify/fsnotify v1.4.9
+	github.com/junjiewwang/kiri-link/docker/capture v0.0.0
 	github.com/kardianos/service v1.2.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/op/go-logging v0.0.0-20160315200505-970db520ece7
 	github.com/songgao/water v0.0.0-20200317203138-2b4b6d7c09d8
 )
+
+replace github.com/junjiewwang/kiri-link/docker/capture => ../docker/capture
 
 require (
 	github.com/google/jsonschema-go v0.4.3 // indirect

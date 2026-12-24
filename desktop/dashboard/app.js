@@ -3,7 +3,7 @@ import { initChartTooltip } from './chart.js';
 import { api } from './api.js';
 import { subnetOptions, liveValues } from './model.js';
 import { syncDiagnosticsDrawer } from './diagnostics.js';
-import { REGIONS, TAB_IDS, shape } from './regions.js';
+import { REGIONS, visibleTabs, shape } from './regions.js';
 
 const REFRESH_MS = 15000;
 let timer = null;
@@ -62,6 +62,7 @@ function render() {
     if (el) patchLive(values, el);
   }
   document.querySelectorAll('.nav-btn[data-tab]').forEach(b => {
+    if (b.dataset.tab === 'capture') b.hidden = !visibleTabs().includes('capture');
     const active = b.dataset.tab === ui.tab;
     b.classList.toggle('active', active);
     if (b.getAttribute('aria-selected') !== String(active)) b.setAttribute('aria-selected', String(active));
@@ -137,6 +138,10 @@ async function load() {
   }
   ui.loading = false;
   ui.error = results[0].status === 'rejected' ? `状态获取失败：${results[0].reason.message}` : '';
+  if (!visibleTabs().includes(ui.tab)) {
+    ui.tab = 'config'; // the feature was disabled while its tab was open
+    ui.forms = {};
+  }
   const norm = normalized(data);
   const changed = norm !== ui.prevNorm;
   ui.prevNorm = norm;
@@ -185,7 +190,8 @@ const actions = {
   'del-route': el => run(() => api.route('DELETE', el.dataset.network)),
   'add-iptables': () => run(() => api.iptables('POST', val('cfgIptA').trim(), val('cfgIptB').trim())),
   'del-iptables': el => run(() => api.iptables('DELETE', el.dataset.a, el.dataset.b)),
-  'save-basic': () => run(() => api.basic(val('cfgLogLevel'))),
+  'save-basic': () => run(() => api.basic({ loglevel: val('cfgLogLevel') })),
+  'capture-feature': el => run(() => api.basic({ capture: el.dataset.on === 'true' })),
   discover: async () => {
     try { ui.discover = await api.discover(); await load(); }
     catch (e) { toast(`发现失败：${e.message}`, 'error'); }
@@ -236,7 +242,7 @@ const actions = {
 };
 
 function switchTab(tab) {
-  if (!TAB_IDS.includes(tab)) return;
+  if (!visibleTabs().includes(tab)) return;
   ui.tab = tab;
   ui.forms = {};
   render();
@@ -371,7 +377,7 @@ document.getElementById('app').addEventListener('keydown', e => {
 // ARIA tablist: arrow keys move between tabs, Tab still leaves the list.
 document.querySelector('.rail').addEventListener('keydown', e => {
   if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
-  const tabs = [...document.querySelectorAll('.nav-btn[data-tab]')];
+  const tabs = [...document.querySelectorAll('.nav-btn[data-tab]:not([hidden])')];
   const i = tabs.findIndex(t => t.dataset.tab === ui.tab);
   if (i < 0) return;
   e.preventDefault();

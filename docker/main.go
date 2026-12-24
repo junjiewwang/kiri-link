@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/junjiewwang/kiri-link/docker/capture"
 	"github.com/junjiewwang/kiri-link/docker/internal/dataplane"
 	"github.com/junjiewwang/kiri-link/docker/internal/dockerapi"
 	"github.com/junjiewwang/kiri-link/docker/internal/infra"
@@ -112,6 +113,9 @@ func run(ctx context.Context, cfg *config) error {
 
 	// The service mode's API is served by the stack on 127.0.0.1.
 	apiHost := "127.0.0.1"
+	// The opt-in ring of the tunnel netstack's two edges. The
+	// host's `capture on` line reaches it through the desired state.
+	var captureRing capture.Ring
 	var dest *dataplane.Destinations
 	var gateway *dataplane.Gateway // the netstack data plane's bridge gateway
 	var dp dataplane.Dataplane
@@ -121,9 +125,14 @@ func run(ctx context.Context, cfg *config) error {
 		if cfg.mode == serviceMode {
 			localPorts = []uint16{uint16(cfg.httpPort)}
 		}
+		if cfg.mode == serviceMode {
+			// The API's own packets cross the tunnel too: they are marked, so a
+			// view can hide what the observer itself sent.
+			captureRing.SetOwn(capture.NewOwnAPI(addresses.local.As4(), uint16(cfg.httpPort)))
+		}
 		stack, err := dataplane.NewNetstack(dataplane.NetstackConfig{
 			Local: addresses.local, Prefix: addresses.prefix, MTU: cfg.mtu,
-			LocalPorts: localPorts, Allowed: cfg.allow,
+			LocalPorts: localPorts, Allowed: cfg.allow, Capture: &captureRing,
 		})
 		if err != nil {
 			return err
@@ -166,11 +175,12 @@ func run(ctx context.Context, cfg *config) error {
 	go send(ctx, udp, out)
 
 	if cfg.mode == serviceMode {
-		reconciler := NewAutoReconciler(dest, gateway)
+		reconciler := NewAutoReconciler(dest, gateway, &captureRing)
 		reconciler.Start()
 		server := NewVMHTTPServer(reconciler, apiHost, cfg.httpPort, dataplane.NameNetstack, reporter,
 			dockerapi.NewInventory(cfg.dockerSocket, inventoryTTL), gateway,
 			dockerapi.NewNetworkInventory(cfg.dockerSocket, inventoryTTL))
+		server.SetCapture(&captureRing)
 		if err := server.Start(); err != nil {
 			fmt.Printf("HTTP API 启动失败: %v（继续运行隧道）\n", err)
 		} else {

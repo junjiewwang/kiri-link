@@ -26,7 +26,7 @@ Kiri 解决了「在 Mac 上跑容器」，但它的转发防火墙会丢掉内�
 | 期望状态控制面 | 宿主机配置 → `routes` + `iptables_pairs` → VM 收敛，30 秒重推 |
 | Dashboard | 路由校验、容器清单、子网拓扑、网关状态、按网段速率（15 秒平均、自动单位）（`/`，仅回环） |
 | MCP | `kiri-link mcp` 暴露 12 个 stdio 工具，供 IDE/Agent 查询与写入 |
-| 抓包（可选） | `capture on` 开启后采集宿主 TUN 双向 IP 包头（不含载荷），dashboard「抓包」页可过滤/暂停/导出 pcap，`/api/capture` 查事件；默认关闭、仅回环 |
+| 抓包（可选） | 配置页启用功能后，抓包页可选观测点、按源/目的 IP 与端口快捷拼出 tcpdump 风格表达式、开始/停止抓包，页面只显示包头，导出的 pcap 保存完整数据包（含应用内容），`/api/capture` 与 `/api/vm/capture` 查事件对照；默认关闭、仅回环，VM 侧需新版镜像 |
 
 ## 架构
 

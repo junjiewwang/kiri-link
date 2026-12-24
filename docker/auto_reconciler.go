@@ -1,10 +1,11 @@
 package main
 
 import (
-	"github.com/junjiewwang/kiri-link/docker/internal/dataplane"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/junjiewwang/kiri-link/docker/capture"
+	"github.com/junjiewwang/kiri-link/docker/internal/dataplane"
 	"net"
 	"sort"
 	"strings"
@@ -26,8 +27,15 @@ type DesiredIptablesPair struct {
 type DesiredNetworkState struct {
 	Routes        []DesiredRoute        `json:"routes"`
 	IptablesPairs []DesiredIptablesPair `json:"iptables_pairs"`
-	GeneratedAt   string                `json:"generated_at"`
-	Source        string                `json:"source,omitempty"`
+	// Capture mirrors the host's `capture on` line to the VM's packet ring.
+	// It is a switch, not a write API of its own: the desired-state channel
+	// already exists and is the only way the host configures this process.
+	Capture bool `json:"capture,omitempty"`
+	// CaptureFilter is the host's expression, compiled with the same parser.
+	// An older host sends no filter and gets every packet.
+	CaptureFilter string `json:"capture_filter,omitempty"`
+	GeneratedAt   string `json:"generated_at"`
+	Source        string `json:"source,omitempty"`
 }
 
 type AutoReconcileStatus struct {
@@ -48,9 +56,16 @@ type DestinationSink interface {
 // through the user-space data plane's bridge gateway.
 type PairSink = dataplane.PairSink
 
+// CaptureSink turns the opt-in packet ring on or off.
+type CaptureSink interface {
+	SetEnabled(bool)
+	SetFilter(*capture.Filter)
+}
+
 type AutoReconciler struct {
-	dest  DestinationSink
-	pairs PairSink
+	dest    DestinationSink
+	pairs   PairSink
+	capture CaptureSink
 
 	mu            sync.RWMutex
 	desired       DesiredNetworkState
@@ -62,14 +77,21 @@ type AutoReconciler struct {
 // NewAutoReconciler reconciles toward a user-space data plane through dest,
 // and toward its bridge gateway through pairs. A typed nil pointer is taken
 // as the nil interface it means.
-func NewAutoReconciler(dest DestinationSink, pairs PairSink) *AutoReconciler {
+func NewAutoReconciler(dest DestinationSink, pairs PairSink, captures ...CaptureSink) *AutoReconciler {
 	if d, ok := dest.(*dataplane.Destinations); ok && d == nil {
 		dest = nil
 	}
 	if p, ok := pairs.(*dataplane.Gateway); ok && p == nil {
 		pairs = nil
 	}
-	return &AutoReconciler{dest: dest, pairs: pairs}
+	return &AutoReconciler{dest: dest, pairs: pairs, capture: firstCaptureSink(captures)}
+}
+
+func firstCaptureSink(captures []CaptureSink) CaptureSink {
+	if len(captures) > 0 {
+		return captures[0]
+	}
+	return nil
 }
 
 func (r *AutoReconciler) Start() {
@@ -122,6 +144,18 @@ func (r *AutoReconciler) Reconcile(reason string) error {
 // network pairs. Nothing is written to iptables or to the routing table.
 func (r *AutoReconciler) reconcileDestinations(reason string) error {
 	desired := r.DesiredState()
+	var errs []error
+	// Every reconcile, periodic ones included, converges the switch to the
+	// last desired state the host sent. No HTTP write can turn capture on.
+	if r.capture != nil {
+		filter, filterErr := capture.ParseFilter(desired.CaptureFilter)
+		if filterErr != nil {
+			errs = append(errs, fmt.Errorf("capture filter: %w", filterErr))
+		} else {
+			r.capture.SetFilter(filter)
+		}
+		r.capture.SetEnabled(desired.Capture && filterErr == nil)
+	}
 	var networks []string
 	for _, route := range desired.Routes {
 		if route.Network != "" {
@@ -129,7 +163,6 @@ func (r *AutoReconciler) reconcileDestinations(reason string) error {
 		}
 	}
 	var pairs []dataplane.SubnetPair
-	var errs []error
 	for _, pair := range desired.IptablesPairs {
 		if !pair.Connect {
 			continue
@@ -174,8 +207,10 @@ func (r *AutoReconciler) recordReconcileResult(unresolved []string, err error) {
 
 func normalizeDesiredState(state DesiredNetworkState) DesiredNetworkState {
 	normalized := DesiredNetworkState{
-		GeneratedAt: state.GeneratedAt,
-		Source:      state.Source,
+		Capture:       state.Capture,
+		CaptureFilter: state.CaptureFilter,
+		GeneratedAt:   state.GeneratedAt,
+		Source:        state.Source,
 	}
 
 	routeSet := make(map[string]bool)
