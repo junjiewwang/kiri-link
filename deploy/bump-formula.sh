@@ -3,10 +3,9 @@
 # ============================================================
 # 手动重放 homebrew tap 的公式同步 workflow
 # ============================================================
-# 正常发版由 .github/workflows/release.yml 在 binaries 完成后发
-# `kiri-link-release` repository_dispatch；tap 仓库的 update-formula.yml
-# 负责校验 tag、取 checksums.txt、改双架构 url/sha256 并做 audit/style。
-# 本脚本只用于补发或本地重放那一条 workflow_dispatch，不改公式文件。
+# 发版后由本脚本手动触发 tap 仓库的 update-formula.yml（workflow_dispatch），
+# 不需要跨仓库凭据。该 workflow 负责校验 tag、取 checksums.txt、改双架构
+# url/sha256 并做 audit/style；本脚本不改公式文件。
 #
 # 用法:
 #   bash deploy/bump-formula.sh [TAG] [--dry-run]

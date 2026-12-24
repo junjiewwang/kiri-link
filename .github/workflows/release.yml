@@ -23,34 +23,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # The tap owns the formula and its checks; this job only announces the tag.
-  # GITHUB_TOKEN cannot reach another repository, so a fine-grained PAT limited
-  # to junjiewwang/homebrew-tap (Contents: read and write) is required.
-  dispatch-formula:
-    needs: binaries
-    runs-on: ubuntu-latest
-    permissions: {}
-    steps:
-      - name: Trigger the tap's update-formula workflow
-        env:
-          GH_TOKEN: ${{ secrets.TAP_DISPATCH_TOKEN }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::error::TAP_DISPATCH_TOKEN is not set; add a fine-grained PAT for junjiewwang/homebrew-tap"
-            exit 1
-          fi
-          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]; then
-            echo "::error::unexpected release tag '$TAG'"
-            exit 1
-          fi
-          gh api --method POST \
-            -H "Accept: application/vnd.github+json" \
-            /repos/junjiewwang/homebrew-tap/dispatches \
-            -f event_type=kiri-link-release \
-            -f "client_payload[tag]=$TAG"
-          echo "dispatched kiri-link-release for $TAG"
-
   image:
     runs-on: ubuntu-latest
     steps:
