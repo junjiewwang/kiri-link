@@ -3,7 +3,7 @@
 All notable changes are documented here. Format follows conventional commits;
 see `CONTRIBUTING.md` for the release flow.
 
-## Unreleased
+## 0.2.0
 
 - Containers now appear in exactly one subnet group: the network of the
   address the VM picked for DNS. Other routed networks are noted on the row,
