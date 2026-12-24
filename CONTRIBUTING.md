@@ -54,12 +54,19 @@ with `--cap-add NET_RAW`.
    `-ldflags "-X main.version=<version>"` and publishes `checksums.txt`; the
    VM image goes to `ghcr.io/junjiewwang/kiri-link-vm:<tag>` and `:latest`
    with `VERSION=<tag>` injected by `build-args`.
-3. `bash deploy/bump-formula.sh vX.Y.Z` syncs the `junjiewwang/tap` formula
-   to that tag's source tarball: it computes the sha256, drops any `revision`,
-   runs `brew audit`/`style`, and commits/pushes the tap. It is idempotent and
-   has `--dry-run`. The formula builds from source and owns a `service` block,
-   so it uses GitHub's source tarball rather than GoReleaser's binary archives;
-   GoReleaser's `brews` section is intentionally not used.
-4. On the Mac: `brew reinstall --build-from-source junjiewwang/tap/kiri-link`,
-   then `sudo brew services restart kiri-link` (root service, interactive admin
+3. The `dispatch-formula` job (after `binaries`) sends a
+   `kiri-link-release` `repository_dispatch` to `junjiewwang/homebrew-tap`.
+   That tap's `update-formula.yml` takes the two darwin archive SHA-256s from
+   `checksums.txt`, verifies both architecture branches with
+   `Homebrew::SimulateSystem`, runs `ruby -c`, `brew style` and `brew audit`,
+   and commits the formula only if it changed. The job needs a
+   `TAP_DISPATCH_TOKEN` repository secret: a fine-grained PAT limited to that
+   tap with `Contents: read and write`. Without it the job fails loudly rather
+   than silently skipping. `bash deploy/bump-formula.sh vX.Y.Z [--dry-run]`
+   replays the tap workflow by hand. The formula installs GoReleaser's
+   pre-built darwin archives and keeps its `service` block; GoReleaser's own
+   `brews` section is intentionally not used.
+4. On the Mac: `brew reinstall junjiewwang/tap/kiri-link` (downloads the
+   pre-built archive, no Go toolchain), then
+   `sudo brew services restart kiri-link` (root service, interactive admin
    auth), and check `/api/health`, `/api/config` and MCP `get_status`.
